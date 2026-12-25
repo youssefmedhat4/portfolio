@@ -1,0 +1,261 @@
+import * as THREE from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import Lenis from 'lenis';
+import * as G from './glsl.js';
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ss = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+const lerp = (a, b, t) => a + (b - a) * t;
+const root = document.documentElement, reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const sections = $$('main > section'), panels = sections.map(s => $('.panel', s)), stops = $$('[data-stop]');
+
+/* ---------- language ---------- */
+const title = { en: document.title, ar: 'يوسف مدحت، مواقع يمكنك الدخول إليها' };
+$$('[data-ar]').forEach(e => { e.dataset.en = e.textContent; });
+const toggle = $('#lang');
+let arabic = new URLSearchParams(location.search).get('lang') === 'ar';
+function setLang(ar) {
+  arabic = ar; const l = ar ? 'ar' : 'en';
+  root.lang = l; root.dir = ar ? 'rtl' : 'ltr'; document.title = title[l];
+  $$('[data-ar]').forEach(e => { e.textContent = e.dataset[l]; });
+  toggle.textContent = ar ? 'English' : 'العربية'; toggle.lang = ar ? 'en' : 'ar';
+}
+setLang(arabic);
+toggle.onclick = () => { setLang(!arabic); history.replaceState(null, '', arabic ? '?lang=ar' : location.pathname); world?.wake(); };
+
+/* ---------- scroll ---------- */
+const lenis = reduced ? null : new Lenis({ lerp: .085, wheelMultiplier: .9 });
+const go = i => { const y = sections[i].offsetTop; lenis ? lenis.scrollTo(y, { duration: 2.6, easing: t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2 }) : scrollTo(0, y); };
+$$('[data-go]').forEach(b => b.onclick = () => go(+b.dataset.go));
+const place = () => clamp(scrollY / sections[0].offsetHeight, 0, sections.length - 1);
+
+let world = null;
+try { world = await build(); } catch (e) { console.warn('3D is unavailable, showing the flat page.', e); }
+if (!world) { root.classList.add('flat'); lenis?.destroy(); }
+
+async function build() {
+  const canvas = $('#world');
+  const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  await Promise.all([document.fonts.load('700 80px Alexandria', 'Hello'), document.fonts.load('700 80px Alexandria', 'أهلا')]);
+
+  /* one palette per stop, from sunset through night to dawn */
+  const C = h => new THREE.Color(h);
+  const P = [
+    { top: '#073a5c', mid: '#2b8199', hor: '#ffa869', sun: '#ffb066', acc: '#e8553a', dir: [-.5, .13, -1], stars: 0 },
+    { top: '#011512', mid: '#064237', hor: '#1f9f73', sun: '#7dffc4', acc: '#25c98a', dir: [.7, .42, -1], stars: .8 },
+    { top: '#2b1230', mid: '#9a3340', hor: '#ff9a4a', sun: '#ff8a3c', acc: '#ffcf6b', dir: [.42, .1, -1], stars: 0 },
+    { top: '#17357c', mid: '#4a73bd', hor: '#f0b3b0', sun: '#ffd2b8', acc: '#2d4fae', dir: [.62, .36, -1], stars: 0 },
+    { top: '#040b20', mid: '#0f2c5c', hor: '#5a86b8', sun: '#cfe2ff', acc: '#ffb27a', dir: [.36, .4, -1], stars: 1 },
+  ].map(p => ({ top: C(p.top), mid: C(p.mid), hor: C(p.hor), sun: C(p.sun), acc: C(p.acc), dir: new THREE.Vector3(...p.dir).normalize(), stars: p.stars }));
+
+  const U = {
+    uTop: { value: C(0) }, uMid: { value: C(0) }, uHor: { value: C(0) }, uSun: { value: C(0) }, uAcc: { value: C(0) }, uSunDir: { value: new THREE.Vector3() },
+    uTime: { value: 0 }, uStars: { value: 0 },
+  };
+  const mat = (vertexShader, fragmentShader, uniforms = {}, o = {}) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...U, ...uniforms }, ...o });
+  const solid = (col, gloss = .4) => mat(G.solidV, G.solidF, { uCol: { value: C(col) }, uGloss: { value: gloss } });
+
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, .1, 600);
+  const dome = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), mat(G.domeV, G.domeF, {}, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }));
+  dome.frustumCulled = false; dome.renderOrder = 10; scene.add(dome);
+
+  /* water */
+  const rip = Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -99, 0)); let ripI = 0;
+  const water = new Reflector(new THREE.PlaneGeometry(700, 700), {
+    textureWidth: 1024, textureHeight: 1024, multisample: 0,
+    shader: { name: 'Water', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } }, vertexShader: G.waterV, fragmentShader: G.waterF },
+  });
+  Object.assign(water.material.uniforms, U, { uRip: { value: rip } });
+  water.rotation.x = -Math.PI / 2; water.position.z = -90; scene.add(water);
+
+  /* route: where the camera rests, and what stands in front of it */
+  const REST = [18, -27, -82, -137, -182], AT = [0, -45, -100, -155, -200], EYE = 2.3, CROSS = [3.6, 4.1, 3.7, 3, 0];
+
+  /* the sculpture that reads two ways */
+  const W = 11.5, HMAX = 4.6;
+  function cells(text) {
+    const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+    c.width = 1400; c.height = 700; x.font = '700 300px Alexandria'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 700, 350);
+    const d = x.getImageData(0, 0, 1400, 700).data; let x0 = 1400, x1 = 0, y0 = 700, y1 = 0;
+    for (let j = 0; j < 700; j += 2) for (let i = 0; i < 1400; i += 2) if (d[(j * 1400 + i) * 4 + 3] > 128) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); }
+    const s = Math.min(W / (x1 - x0), HMAX / (y1 - y0)), step = CELL / s, out = [];
+    // rows are packed like honeycomb, so no grid shows
+    for (let j = y0 + step / 2, odd = 0; j < y1 + step / 2; j += step * .87, odd ^= 1) for (let i = x0 + step * (odd ? 1 : .5); i < x1 + step / 2; i += step)
+      if (d[(Math.min(699, Math.round(j)) * 1400 + Math.min(1399, Math.round(i))) * 4 + 3] > 110) out.push([(i - (x0 + x1) / 2) * s, -(j - (y0 + y1) / 2) * s]);
+    for (let i = out.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [out[i], out[k]] = [out[k], out[i]]; }
+    return out;
+  }
+  const small = Math.min(innerWidth, innerHeight) < 600, CELL = small ? .16 : .125;
+  const words = ['Hello', 'أهلًا', 'Yalla', 'يلا'].map(cells), N = Math.max(...words.map(w => w.length));
+  const ball0 = new THREE.IcosahedronGeometry(.5, small ? 2 : 3); ball0.deleteAttribute('uv'); ball0.deleteAttribute('normal');
+  const box = mergeVertices(ball0); box.computeVertexNormals();
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.index = box.index; geo.setAttribute('position', box.attributes.position); geo.setAttribute('normal', box.attributes.normal); geo.instanceCount = N;
+  const w1 = new Float32Array(N * 4), w2 = w1.slice(), sc = w1.slice();
+  for (let i = 0; i < N; i++) {
+    const p = words.map(w => w[i % w.length]);
+    w1.set([...p[0], ...p[1]], i * 4); w2.set([...p[2], ...p[3]], i * 4);
+    const side = Math.random() < .5 ? -1 : 1;
+    sc.set([side * (2.6 + Math.random() ** 1.5 * 15), .5 + Math.random() ** 1.4 * 11, 14 - Math.random() * 205, Math.random()], i * 4);
+  }
+  geo.setAttribute('w1', new THREE.InstancedBufferAttribute(w1, 4)); geo.setAttribute('w2', new THREE.InstancedBufferAttribute(w2, 4)); geo.setAttribute('sc', new THREE.InstancedBufferAttribute(sc, 4));
+  const S = {
+    uTurn: { value: arabic ? 1 : 0 }, uIntro: { value: reduced ? 1 : 0 }, uK: { value: 0 }, uFit: { value: 1 }, uCell1: { value: CELL * 1.03 }, uCell2: { value: CELL * 1.03 },
+    uC1: { value: new THREE.Vector3(0, 4.9, AT[0]) }, uC2: { value: new THREE.Vector3(0, 4.9, AT[4]) },
+    uE1: { value: new THREE.Vector3(0, EYE, REST[0]) }, uE2: { value: new THREE.Vector3(0, EYE, REST[4]) },
+    uRayO: { value: new THREE.Vector3(0, -99, 0) }, uRayD: { value: new THREE.Vector3(0, 0, -1) },
+  };
+  const pieces = new THREE.Mesh(geo, mat(G.pieceV, G.pieceF, S)); pieces.frustumCulled = false; scene.add(pieces);
+
+  /* monuments */
+  const load = new THREE.TextureLoader();
+  const pic = src => { const t = load.load(src, t => { gl.initTexture(t); wake(); }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const films = [];
+  const film = (src, stop, poster, from = 0) => {
+    const v = Object.assign(document.createElement('video'), { src, muted: true, loop: true, playsInline: true, preload: 'none' });
+    v.addEventListener('loadedmetadata', () => { v.currentTime = from; }, { once: true });
+    const t = new THREE.VideoTexture(v), still = pic(poster), f = { v, t, still, stop, m: null }; films.push(f); return f;
+  };
+  const screen = (g, w, h, map, o = {}) => new THREE.Mesh(g, mat(G.screenV, G.screenF, {
+    uSize: { value: new THREE.Vector2(w, h) }, uMap: { value: map }, uCrop: { value: new THREE.Vector4(...(o.crop || [0, 0, 1, 1])) },
+    uDepth: { value: o.depth || 0 }, uFade: { value: 1 }, uVideo: { value: 0 }, uGain: { value: o.gain || 1 },
+  }, { transparent: true }));
+  const add = (g, m, x = 0, y = 0, z = 0, p = scene) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); p.add(o); return o; };
+  const disc = (p, r, m, n = 3) => { for (let i = 0; i < n; i++) add(new THREE.CylinderGeometry(r - i * .75, r - i * .75, .3, 96), m, 0, i * .3, 0, p); };
+  const ball = (p, r, x, y, z, m) => add(new THREE.SphereGeometry(r, 48, 32), m, x, y, z, p);
+  const halo = (p, w, h, col, y, z) => { const o = add(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ vertexShader: quadV, fragmentShader: G.haloF, uniforms: { uCol: { value: C(col) }, uFade: { value: 1 } }, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }), 0, y, z, p); return o; };
+  const quadV = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }';
+  const shade = (p, w, d, x, y, z, a = .55, ry = 0) => { const o = add(new THREE.PlaneGeometry(w, d), new THREE.ShaderMaterial({ vertexShader: quadV, fragmentShader: G.shadowF, uniforms: { uCol: { value: C('#050510') }, uFade: { value: a } }, transparent: true, depthWrite: false }), x, y, z, p); o.rotation.set(-Math.PI / 2, 0, ry); return o; };
+  const arch = (w, h, P = THREE.Shape) => { const s = new P(), r = w / 2; s.moveTo(-r, -h / 2); s.lineTo(r, -h / 2); s.lineTo(r, h / 2 - r); s.absarc(0, h / 2 - r, r, 0, Math.PI); s.lineTo(-r, -h / 2); return s; };
+  const round = (w, h, r, P = THREE.Shape) => { const s = new P(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5); return s; };
+  const extrude = (s, d, b = .06) => { const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 3, curveSegments: 48 }); g.translate(0, 0, -d / 2); return g; };
+  const groups = AT.map((z, i) => { const g = new THREE.Group(); g.position.z = z; g.visible = false; if (i && i < 4) scene.add(g); return g; });
+
+  // Lead X: a cinema wall you leave through
+  const lead = groups[1], ink = solid('#0c3a30', 1), jade = solid('#1d8a66', 1.2);
+  { const s = round(12.6, 8.4, .5), h = round(10.9, 6.13, .12, THREE.Path); s.holes.push(h);
+    add(extrude(s, 1.7), ink, 0, 4.5, 0, lead); disc(lead, 10.5, ink); ball(lead, 1.15, -5.6, 1.9, 5.2, jade); ball(lead, .45, -3.7, 1.2, 6, solid('#e9f5ef', 1.2)); ball(lead, .8, 6.4, 1.55, 4.4, ink);
+    shade(lead, 17, 5, 0, .76, .3, .7); shade(lead, 4, 3, -5.6, .77, 5.2); shade(lead, 1.6, 1.2, -3.7, .77, 6); shade(lead, 2.8, 2, 6.4, .77, 4.4); }
+  const f1 = film('media/leadx.mp4', 1, 'media/leadx.webp', 6);
+  f1.m = screen(new THREE.PlaneGeometry(10.9, 6.13), 10.9, 6.13, f1.still, { gain: 1.25 }); f1.m.position.set(0, 4.5, .2); lead.add(f1.m);
+  const glow = halo(lead, 30, 20, '#1fae7a', 4.8, -2.5);
+
+  // NARA: three arches, each a window into the property
+  const nara = groups[2], clay = solid('#d8795a', .3), clayD = solid('#b2503f', .3);
+  disc(nara, 12, clayD);
+  const windows = [];
+  for (const [w, h, x, z, a, src, crop] of [[5.4, 8.2, 0, 0, 0, 'media/nara-day.webp'], [4, 6.2, -6.1, 1.7, .42, 'media/nara-in.webp'], [4, 6.2, 6.1, 1.7, -.42, 'media/nara-out.webp']]) {
+    const s = arch(w + 1.3, h + .65), g = new THREE.Group(); g.position.set(x, .9 + h / 2, z); g.rotation.y = a; nara.add(g);
+    s.holes.push(new THREE.Path(arch(w, h).getPoints(48).map(p => new THREE.Vector2(p.x, p.y - .325))));
+    add(extrude(s, 1.5), clay, 0, .325, 0, g); shade(nara, w * 1.7, 4.4, x, .77 + w * .001, z, .6, a);
+    const m = screen(new THREE.ShapeGeometry(arch(w, h), 48), w, h, pic(src), { depth: .28, crop, gain: 1.1 }); m.position.z = -.45; g.add(m); windows.push(m);
+  }
+  ball(nara, 1.1, -3.4, 1.9, 5, solid('#ffd9a0', 1)); ball(nara, .5, 3.2, 1.25, 5.6, clay); shade(nara, 3.6, 2.8, -3.4, .78, 5); shade(nara, 1.7, 1.3, 3.2, .78, 5.6);
+
+  // Luma: phones standing in the water like stones
+  const luma = groups[3], bone = solid('#f3f1f2', 1), slate = solid('#20294a', 1.2);
+  disc(luma, 9, bone, 2);
+  const phones = [];
+  const f2 = film('media/luma.mp4', 3, 'media/luma-home.webp');
+  for (const [x, z, a, h, map] of [[0, 0, 0, 7.6, f2.still], [-4.7, 1.6, .4, 6.4, pic('media/luma-booked.webp')], [4.7, 1.6, -.4, 6.4, pic('media/luma-home.webp')]]) {
+    const w = h * .4625, g = new THREE.Group(); g.position.set(x, .75 + h / 2, z); g.rotation.y = a; luma.add(g); shade(luma, w * 1.9, 3, x, .47 + w * .001, z, .5, a);
+    add(extrude(round(w + .26, h + .26, .48), .28, .05), slate, 0, 0, 0, g);
+    const m = screen(new THREE.ShapeGeometry(round(w, h, .38), 12), w, h, map, { gain: .97 }); m.position.z = .2; g.add(m); phones.push(g); if (!x) f2.m = m;
+  }
+  ball(luma, .9, -2.6, 1.35, 5.4, solid('#8fb0e6', 1.2)); ball(luma, 1.4, 4.6, 1.85, -3.4, bone); ball(luma, .42, 2.5, .88, 5.2, solid('#f2a58f', 1)); shade(luma, 3, 2.4, -2.6, .48, 5.4, .45); shade(luma, 1.4, 1.1, 2.5, .48, 5.2, .45);
+
+  /* sizes */
+  let w = 1, h = 1, tall = false, fits = [1, 1, 1, 1, 1], ratio = Math.min(devicePixelRatio, small ? 1.5 : 1.75);
+  function size() {
+    w = innerWidth; h = innerHeight; tall = w / h < .85; cam.aspect = w / h; cam.fov = tall ? 58 : 40;
+    const vis = 2 * 18 * Math.tan(cam.fov * Math.PI / 360) * cam.aspect;
+    fits = [W, 12.9, 17, 13.4, W].map((x, i) => Math.min(1, vis * (tall ? .94 : i && i < 4 ? .56 : .74) / x));
+    groups.forEach((g, i) => g.scale.setScalar(fits[i])); S.uFit.value = fits[0];
+    gl.setPixelRatio(ratio); gl.setSize(w, h, false);
+    const r = Math.min(1024, Math.round(h * ratio * .6)); water.getRenderTarget().setSize(Math.round(r * Math.min(2, w / h)), r); wake();
+  }
+  addEventListener('resize', size);
+
+  /* pointer: parts the blocks, leaves rings on the water, leans the camera */
+  const ptr = { x: 0, y: 0, tx: 0, ty: 0, on: false }, ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), flat = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3(); let lastRip = 0;
+  const drop = amp => { v2.set(ptr.tx, ptr.ty); ray.setFromCamera(v2, cam); if (ray.ray.intersectPlane(flat, hit) && hit.distanceTo(cam.position) < 60) rip[ripI++ % 8].set(hit.x, hit.z, U.uTime.value, amp); };
+  if (!reduced) {
+    addEventListener('pointermove', e => { ptr.tx = e.clientX / w * 2 - 1; ptr.ty = 1 - e.clientY / h * 2; ptr.on = e.pointerType === 'mouse'; if (ptr.on && ptr.ty < 0 && U.uTime.value - lastRip > .14) { lastRip = U.uTime.value; drop(.1); } }, { passive: true });
+    addEventListener('pointerdown', e => { ptr.tx = e.clientX / w * 2 - 1; ptr.ty = 1 - e.clientY / h * 2; drop(.3); }, { passive: true });
+    root.addEventListener('pointerleave', () => { ptr.on = false; });
+  }
+
+  const travel = f => { const e = clamp((f - .2) / .74), s = e * e * e * (e * (e * 6 - 15) + 10); return s * .955 + f * .045; };
+  let turn = arabic ? 1 : 0, turnV = 0, side = arabic ? -1 : 1, shown = -1, dirty = true;
+  const wake = () => { dirty = true; };
+
+  function pose(k, dt) {
+    const i = Math.min(3, Math.floor(k)), f = k - i, t = travel(f), arc = Math.sin(Math.PI * t);
+    const z = lerp(REST[i], REST[i + 1], t);
+    cam.position.set(0, EYE + (CROSS[i] - EYE) * ss(0, .4, t) * (1 - ss(.45, .9, t)) + Math.sin(U.uTime.value * .5) * .05, z);
+    // palettes change while passing through the monument
+    const m = ss(.3, .62, t), a = P[i], b = P[i + 1];
+    for (const n of ['top', 'mid', 'hor', 'sun', 'acc']) U['u' + n[0].toUpperCase() + n.slice(1)].value.lerpColors(a[n], b[n], m);
+    U.uSunDir.value.lerpVectors(a.dir, b.dir, m).normalize(); U.uStars.value = lerp(a.stars, b.stars, m);
+    // the subject stands opposite the text, and swaps sides with the language
+    const wt = n => n > 0 && n < 4 ? 1 : 0, sh = lerp(wt(i) * (1 - ss(.02, .3, t)), wt(i + 1) * ss(.6, 1, t), t < .5 ? 0 : 1);
+    if (tall) cam.setViewOffset(w, h, 0, h * .13 , w, h); else cam.setViewOffset(w, h, -side * sh * w * .15, 0, w, h);
+    cam.rotation.set((tall ? .1 : .115) - arc * .05 - ptr.y * -.012, -ptr.x * .03 + arc * (i % 2 ? .05 : -.05), arc * (i % 2 ? -.035 : .035));
+    cam.position.x += ptr.x * .55 * (1 - arc); cam.position.y += ptr.y * .22 * (1 - arc);
+    cam.updateMatrixWorld();
+    // monuments rise from the water as you approach
+    groups.forEach((g, n) => { if (!n || n > 3) return; const r = ss(n - .62, n - .06, k), out = k < n + .75; g.visible = r > 0 && out; g.position.y = (r - 1) * 11.5 * fits[n]; });
+    f1.m.material.uniforms.uFade.value = 1 - ss(1.38, 1.52, k); f1.m.visible = k < 1.53; glow.material.uniforms.uFade.value = .5 * (1 - ss(1.2, 1.45, k));
+    windows[0].material.uniforms.uFade.value = 1 - ss(2.38, 2.52, k); windows[0].visible = k < 2.53;
+    phones[0].position.y = 4.55 - ss(3.22, 3.46, k) * 9.5;
+    S.uK.value = k;
+  }
+
+  /* text follows the same clock */
+  function text(k) {
+    panels.forEach((p, i) => { const d = k - i, o = d < 0 ? ss(-.16, -.02, d) : i === 4 ? 1 : 1 - ss(.2, .4, d); p.style.opacity = o; p.style.transform = `translate3d(0,${d < 0 ? (1 - o) * 40 : -(1 - o) * 40}px,0)`; p.classList.toggle('off', o < .5); });
+    const n = Math.round(k); if (n !== shown) { shown = n; stops.forEach((s, i) => i === n ? s.setAttribute('aria-current', 'true') : s.removeAttribute('aria-current')); }
+  }
+  // Faded links stay in the tab order, so travel to a section when focus lands in it.
+  sections.forEach((s, i) => s.addEventListener('focusin', () => { if (Math.abs(place() - i) > .3) go(i); }));
+
+  size();
+  // Compile every monument now, so the first flight does not stall.
+  pose(0, 0); groups.forEach(g => { g.visible = true; }); await gl.compileAsync(scene, cam);
+  let k = place(), last = performance.now(), slow = 0, seen = 0, intro = reduced ? 1 : 0, still = -1;
+  function frame(now) {
+    requestAnimationFrame(frame); lenis?.raf(now);
+    if (document.hidden || document.visibilityState === 'hidden') { last = now; return; }
+    const raw = now - last, dt = Math.min(.05, raw / 1000); last = now;
+    k = place(); text(k);
+    if (reduced) { // no flight: cut to the nearest stop, and draw only when something changed
+      const n = Math.round(k); if (n === still && !dirty) return;
+      const first = still < 0; still = n; dirty = false; turn = S.uTurn.value = arabic ? 1 : 0; side = arabic ? -1 : 1;
+      if (!first) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350);
+      U.uTime.value = 4; pose(Math.min(n, 3.9999), 0); swap(k); gl.render(scene, cam); return;
+    }
+    U.uTime.value += dt;
+    intro = Math.min(1, intro + dt / 2.6); S.uIntro.value = 1 - (1 - intro) ** 3;
+    turnV += ((arabic ? 1 : 0) - turn) * 16 * dt - turnV * 7 * dt; turn += turnV * dt; S.uTurn.value = turn;
+    side += ((arabic ? -1 : 1) - side) * (1 - Math.exp(-dt * 3.2));
+    const e = 1 - Math.exp(-dt * 5); ptr.x += (ptr.tx - ptr.x) * e; ptr.y += (ptr.ty - ptr.y) * e;
+    pose(Math.min(k, 3.99999), dt);
+    if (ptr.on) { v2.set(ptr.x, ptr.y); ray.setFromCamera(v2, cam); S.uRayO.value.copy(ray.ray.origin); S.uRayD.value.copy(ray.ray.direction); } else S.uRayO.value.y -= dt * 40;
+    swap(k); gl.render(scene, cam);
+    // Lower the resolution when frames run long; never raise it again, to avoid flicker.
+    if (++seen > 40 && raw < 200) { slow = slow * .95 + raw * .05; if (slow > 21 && ratio > .7) { ratio = Math.max(.7, ratio * .82); slow = 14; seen = 0; size(); } }
+  }
+  function swap(k) {
+    for (const f of films) {
+      const near = Math.abs(k - f.stop) < .6;
+      if (near && f.v.paused && !reduced) f.v.play().catch(() => {}); else if (!near && !f.v.paused) f.v.pause();
+      if (f.v.readyState > 2 && !reduced) { f.m.material.uniforms.uMap.value = f.t; f.m.material.uniforms.uVideo.value = 1; }
+    }
+  }
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); root.classList.add('flat'); });
+  requestAnimationFrame(t => { last = t; frame(t); root.classList.add('ready'); });
+  return { wake, stats: () => ({ ratio, ms: slow, calls: gl.info.render.calls, tris: gl.info.render.triangles, N }) };
+}
+if (world) window.portfolio = world;
