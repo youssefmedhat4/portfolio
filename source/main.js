@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import Lenis from 'lenis';
 import * as G from './glsl.js';
 
@@ -14,20 +13,22 @@ const sections = $$('main > section'), panels = sections.map(s => $('.panel', s)
 /* ---------- language ---------- */
 const title = { en: document.title, ar: 'يوسف مدحت، مواقع يمكنك الدخول إليها' };
 $$('[data-ar]').forEach(e => { e.dataset.en = e.textContent; });
+$$('[data-ar-href]').forEach(e => { e.dataset.enHref = e.getAttribute('href'); });
 const toggle = $('#lang');
 let arabic = new URLSearchParams(location.search).get('lang') === 'ar';
 function setLang(ar) {
   arabic = ar; const l = ar ? 'ar' : 'en';
   root.lang = l; root.dir = ar ? 'rtl' : 'ltr'; document.title = title[l];
   $$('[data-ar]').forEach(e => { e.textContent = e.dataset[l]; });
+  $$('[data-ar-href]').forEach(e => { e.href = e.dataset[l + 'Href']; });
   toggle.textContent = ar ? 'English' : 'العربية'; toggle.lang = ar ? 'en' : 'ar';
 }
 setLang(arabic);
 toggle.onclick = () => { setLang(!arabic); history.replaceState(null, '', arabic ? '?lang=ar' : location.pathname); world?.wake(); };
 
 /* ---------- scroll ---------- */
-const lenis = reduced ? null : new Lenis({ lerp: .085, wheelMultiplier: .9 });
-const go = i => { const y = sections[i].offsetTop; lenis ? lenis.scrollTo(y, { duration: 2.6, easing: t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2 }) : scrollTo(0, y); };
+const lenis = reduced ? null : new Lenis({ lerp: .15 });
+const go = i => { const y = sections[i].offsetTop; lenis ? lenis.scrollTo(y, { duration: 1.8, easing: t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2 }) : scrollTo(0, y); };
 $$('[data-go]').forEach(b => b.onclick = () => go(+b.dataset.go));
 const place = () => clamp(scrollY / sections[0].offsetHeight, 0, sections.length - 1);
 
@@ -37,8 +38,10 @@ if (!world) { root.classList.add('flat'); lenis?.destroy(); }
 
 async function build() {
   const canvas = $('#world');
-  const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  await Promise.all([document.fonts.load('700 80px Alexandria', 'Hello'), document.fonts.load('700 80px Alexandria', 'أهلا')]);
+  const small = Math.min(innerWidth, innerHeight) < 600;
+  const gl = new THREE.WebGLRenderer({ canvas, antialias: true,powerPreference: 'high-performance' });
+  // A font that fails or is slow must not hold back the world: the words are then drawn in the system font.
+  await Promise.race([Promise.allSettled([document.fonts.load('700 80px Alexandria', 'Hello'), document.fonts.load('700 80px Alexandria', 'أهلا')]), new Promise(r => setTimeout(r, 3000))]);
 
   /* one palette per stop, from sunset through night to dawn */
   const C = h => new THREE.Color(h);
@@ -50,9 +53,18 @@ async function build() {
     { top: '#040b20', mid: '#0f2c5c', hor: '#5a86b8', sun: '#cfe2ff', acc: '#ffb27a', dir: [.36, .4, -1], stars: 1 },
   ].map(p => ({ top: C(p.top), mid: C(p.mid), hor: C(p.hor), sun: C(p.sun), acc: C(p.acc), dir: new THREE.Vector3(...p.dir).normalize(), stars: p.stars }));
 
+  // One 256px tile of noise, made once, so no pixel has to compute any.
+  function noiseMap() {
+    const n = 256, grid = (c, seed) => { const g = Float32Array.from({ length: c * c }, (_, i) => { const v = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return v - Math.floor(v); });
+      return (x, y) => { x *= c / n; y *= c / n; const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), at = (p, q) => g[(q % c) * c + p % c]; return lerp(lerp(at(i, j), at(i + 1, j), a), lerp(at(i, j + 1), at(i + 1, j + 1), a), b); }; };
+    const fbm = (base, seed, oct) => { const l = Array.from({ length: oct }, (_, o) => grid(base << o, seed + o)), f = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let s = 0, w = .5, t = 0; for (const g of l) { s += g(x, y) * w; t += w; w *= .5; } f[y * n + x] = s / t; } return f; };
+    const cloud = fbm(8, 1, 3), wave = fbm(8, 9, 3), ridge = fbm(8, 21, 4), px = new Uint8Array(n * n * 4), slope = v => clamp(128 + v * 1500, 0, 255);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x; px.set([cloud[i] * 255, slope(wave[y * n + (x + 1) % n] - wave[i]), slope(wave[((y + 1) % n) * n + x] - wave[i]), ridge[i] * 255], i * 4); }
+    const t = new THREE.DataTexture(px, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+  }
   const U = {
     uTop: { value: C(0) }, uMid: { value: C(0) }, uHor: { value: C(0) }, uSun: { value: C(0) }, uAcc: { value: C(0) }, uSunDir: { value: new THREE.Vector3() },
-    uTime: { value: 0 }, uStars: { value: 0 },
+    uTime: { value: 0 }, uStars: { value: 0 }, uNoise: { value: noiseMap() },
   };
   const mat = (vertexShader, fragmentShader, uniforms = {}, o = {}) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...U, ...uniforms }, ...o });
   const solid = (col, gloss = .4) => mat(G.solidV, G.solidF, { uCol: { value: C(col) }, uGloss: { value: gloss } });
@@ -62,12 +74,12 @@ async function build() {
   dome.frustumCulled = false; dome.renderOrder = 10; scene.add(dome);
 
   /* water */
-  const rip = Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -99, 0)); let ripI = 0;
+  const rip = Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)), rings = { value: 0 }; let ripI = 0;
   const water = new Reflector(new THREE.PlaneGeometry(700, 700), {
     textureWidth: 1024, textureHeight: 1024, multisample: 0,
     shader: { name: 'Water', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } }, vertexShader: G.waterV, fragmentShader: G.waterF },
   });
-  Object.assign(water.material.uniforms, U, { uRip: { value: rip } });
+  Object.assign(water.material.uniforms, U, { uRip: { value: rip }, uRings: rings });
   water.rotation.x = -Math.PI / 2; water.position.z = -90; scene.add(water);
 
   /* route: where the camera rests, and what stands in front of it */
@@ -87,12 +99,10 @@ async function build() {
     for (let i = out.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [out[i], out[k]] = [out[k], out[i]]; }
     return out;
   }
-  const small = Math.min(innerWidth, innerHeight) < 600, CELL = small ? .16 : .125;
+  const CELL = .125;
   const words = ['Hello', 'أهلًا', 'Yalla', 'يلا'].map(cells), N = Math.max(...words.map(w => w.length));
-  const ball0 = new THREE.IcosahedronGeometry(.5, small ? 2 : 3); ball0.deleteAttribute('uv'); ball0.deleteAttribute('normal');
-  const box = mergeVertices(ball0); box.computeVertexNormals();
-  const geo = new THREE.InstancedBufferGeometry();
-  geo.index = box.index; geo.setAttribute('position', box.attributes.position); geo.setAttribute('normal', box.attributes.normal); geo.instanceCount = N;
+  const quad = new THREE.PlaneGeometry(2, 2), geo = new THREE.InstancedBufferGeometry();
+  geo.index = quad.index; geo.setAttribute('position', quad.attributes.position); geo.instanceCount = N;
   const w1 = new Float32Array(N * 4), w2 = w1.slice(), sc = w1.slice();
   for (let i = 0; i < N; i++) {
     const p = words.map(w => w[i % w.length]);
@@ -107,7 +117,7 @@ async function build() {
     uE1: { value: new THREE.Vector3(0, EYE, REST[0]) }, uE2: { value: new THREE.Vector3(0, EYE, REST[4]) },
     uRayO: { value: new THREE.Vector3(0, -99, 0) }, uRayD: { value: new THREE.Vector3(0, 0, -1) },
   };
-  const pieces = new THREE.Mesh(geo, mat(G.pieceV, G.pieceF, S)); pieces.frustumCulled = false; scene.add(pieces);
+  const pieces = new THREE.Mesh(geo, mat(G.pieceV, G.pieceF, S, { transparent: true })); pieces.frustumCulled = false; scene.add(pieces);
 
   /* monuments */
   const load = new THREE.TextureLoader();
@@ -138,7 +148,7 @@ async function build() {
   { const s = round(12.6, 8.4, .5), h = round(10.9, 6.13, .12, THREE.Path); s.holes.push(h);
     add(extrude(s, 1.7), ink, 0, 4.5, 0, lead); disc(lead, 10.5, ink); ball(lead, 1.15, -5.6, 1.9, 5.2, jade); ball(lead, .45, -3.7, 1.2, 6, solid('#e9f5ef', 1.2)); ball(lead, .8, 6.4, 1.55, 4.4, ink);
     shade(lead, 17, 5, 0, .76, .3, .7); shade(lead, 4, 3, -5.6, .77, 5.2); shade(lead, 1.6, 1.2, -3.7, .77, 6); shade(lead, 2.8, 2, 6.4, .77, 4.4); }
-  const f1 = film('media/leadx.mp4', 1, 'media/leadx.webp', 6);
+  const f1 = film(small ? 'media/leadx-s.mp4' : 'media/leadx.mp4', 1, 'media/leadx.webp', 6);
   f1.m = screen(new THREE.PlaneGeometry(10.9, 6.13), 10.9, 6.13, f1.still, { gain: 1.25 }); f1.m.position.set(0, 4.5, .2); lead.add(f1.m);
   const glow = halo(lead, 30, 20, '#1fae7a', 4.8, -2.5);
 
@@ -158,7 +168,7 @@ async function build() {
   const luma = groups[3], bone = solid('#f3f1f2', 1), slate = solid('#20294a', 1.2);
   disc(luma, 9, bone, 2);
   const phones = [];
-  const f2 = film('media/luma.mp4', 3, 'media/luma-home.webp');
+  const f2 = film(small ? 'media/luma-s.mp4' : 'media/luma.mp4', 3, 'media/luma-home.webp');
   for (const [x, z, a, h, map] of [[0, 0, 0, 7.6, f2.still], [-4.7, 1.6, .4, 6.4, pic('media/luma-booked.webp')], [4.7, 1.6, -.4, 6.4, pic('media/luma-home.webp')]]) {
     const w = h * .4625, g = new THREE.Group(); g.position.set(x, .75 + h / 2, z); g.rotation.y = a; luma.add(g); shade(luma, w * 1.9, 3, x, .47 + w * .001, z, .5, a);
     add(extrude(round(w + .26, h + .26, .48), .28, .05), slate, 0, 0, 0, g);
@@ -167,27 +177,28 @@ async function build() {
   ball(luma, .9, -2.6, 1.35, 5.4, solid('#8fb0e6', 1.2)); ball(luma, 1.4, 4.6, 1.85, -3.4, bone); ball(luma, .42, 2.5, .88, 5.2, solid('#f2a58f', 1)); shade(luma, 3, 2.4, -2.6, .48, 5.4, .45); shade(luma, 1.4, 1.1, 2.5, .48, 5.2, .45);
 
   /* sizes */
-  let w = 1, h = 1, tall = false, fits = [1, 1, 1, 1, 1], ratio = Math.min(devicePixelRatio, small ? 1.5 : 1.75);
+  let w = 1, h = 1, tall = false, fits = [1, 1, 1, 1, 1], ratio = Math.min(devicePixelRatio, small ? 2 : 1.5), mirror = .42;
+  const floor = Math.min(devicePixelRatio, small ? 1.7 : 1);
   function size() {
     w = innerWidth; h = innerHeight; tall = w / h < .85; cam.aspect = w / h; cam.fov = tall ? 58 : 40;
     const vis = 2 * 18 * Math.tan(cam.fov * Math.PI / 360) * cam.aspect;
     fits = [W, 12.9, 17, 13.4, W].map((x, i) => Math.min(1, vis * (tall ? .94 : i && i < 4 ? .56 : .74) / x));
     groups.forEach((g, i) => g.scale.setScalar(fits[i])); S.uFit.value = fits[0];
     gl.setPixelRatio(ratio); gl.setSize(w, h, false);
-    const r = Math.min(1024, Math.round(h * ratio * .6)); water.getRenderTarget().setSize(Math.round(r * Math.min(2, w / h)), r); wake();
+    const r = Math.min(720, Math.round(h * ratio * mirror)); water.getRenderTarget().setSize(Math.round(r * Math.min(2, w / h)), r); wake();
   }
   addEventListener('resize', size);
 
   /* pointer: parts the blocks, leaves rings on the water, leans the camera */
   const ptr = { x: 0, y: 0, tx: 0, ty: 0, on: false }, ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), flat = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3(); let lastRip = 0;
-  const drop = amp => { v2.set(ptr.tx, ptr.ty); ray.setFromCamera(v2, cam); if (ray.ray.intersectPlane(flat, hit) && hit.distanceTo(cam.position) < 60) rip[ripI++ % 8].set(hit.x, hit.z, U.uTime.value, amp); };
+  const drop = amp => { v2.set(ptr.tx, ptr.ty); ray.setFromCamera(v2, cam); if (ray.ray.intersectPlane(flat, hit) && hit.distanceTo(cam.position) < 60) rip[ripI++ % 6].set(hit.x, hit.z, U.uTime.value, amp); };
   if (!reduced) {
     addEventListener('pointermove', e => { ptr.tx = e.clientX / w * 2 - 1; ptr.ty = 1 - e.clientY / h * 2; ptr.on = e.pointerType === 'mouse'; if (ptr.on && ptr.ty < 0 && U.uTime.value - lastRip > .14) { lastRip = U.uTime.value; drop(.1); } }, { passive: true });
     addEventListener('pointerdown', e => { ptr.tx = e.clientX / w * 2 - 1; ptr.ty = 1 - e.clientY / h * 2; drop(.3); }, { passive: true });
     root.addEventListener('pointerleave', () => { ptr.on = false; });
   }
 
-  const travel = f => { const e = clamp((f - .2) / .74), s = e * e * e * (e * (e * 6 - 15) + 10); return s * .955 + f * .045; };
+  const travel = f => { const e = clamp((f - .1) / .82), s = e * e * e * (e * (e * 6 - 15) + 10); return s * .955 + f * .045; };
   let turn = arabic ? 1 : 0, turnV = 0, side = arabic ? -1 : 1, shown = -1, dirty = true;
   const wake = () => { dirty = true; };
 
@@ -215,7 +226,7 @@ async function build() {
 
   /* text follows the same clock */
   function text(k) {
-    panels.forEach((p, i) => { const d = k - i, o = d < 0 ? ss(-.16, -.02, d) : i === 4 ? 1 : 1 - ss(.2, .4, d); p.style.opacity = o; p.style.transform = `translate3d(0,${d < 0 ? (1 - o) * 40 : -(1 - o) * 40}px,0)`; p.classList.toggle('off', o < .5); });
+    panels.forEach((p, i) => { const d = k - i, o = d < 0 ? ss(-.16, -.02, d) : i === 4 ? 1 : 1 - ss(.1, .28, d); p.style.opacity = o; p.style.transform = `translate3d(0,${d < 0 ? (1 - o) * 40 : -(1 - o) * 40}px,0)`; p.classList.toggle('off', o < .5); });
     const n = Math.round(k); if (n !== shown) { shown = n; stops.forEach((s, i) => i === n ? s.setAttribute('aria-current', 'true') : s.removeAttribute('aria-current')); }
   }
   // Faded links stay in the tab order, so travel to a section when focus lands in it.
@@ -236,7 +247,7 @@ async function build() {
       if (!first) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350);
       U.uTime.value = 4; pose(Math.min(n, 3.9999), 0); swap(k); gl.render(scene, cam); return;
     }
-    U.uTime.value += dt;
+    U.uTime.value += dt; rings.value = rip.some(r => U.uTime.value - r.z < 3) ? 1 : 0;
     intro = Math.min(1, intro + dt / 2.6); S.uIntro.value = 1 - (1 - intro) ** 3;
     turnV += ((arabic ? 1 : 0) - turn) * 16 * dt - turnV * 7 * dt; turn += turnV * dt; S.uTurn.value = turn;
     side += ((arabic ? -1 : 1) - side) * (1 - Math.exp(-dt * 3.2));
@@ -244,12 +255,12 @@ async function build() {
     pose(Math.min(k, 3.99999), dt);
     if (ptr.on) { v2.set(ptr.x, ptr.y); ray.setFromCamera(v2, cam); S.uRayO.value.copy(ray.ray.origin); S.uRayD.value.copy(ray.ray.direction); } else S.uRayO.value.y -= dt * 40;
     swap(k); gl.render(scene, cam);
-    // Lower the resolution when frames run long; never raise it again, to avoid flicker.
-    if (++seen > 40 && raw < 200) { slow = slow * .95 + raw * .05; if (slow > 21 && ratio > .7) { ratio = Math.max(.7, ratio * .82); slow = 14; seen = 0; size(); } }
+    // Frames running long: soften the reflection first, then the picture, but never below a sharp minimum.
+    if (++seen > 40 && raw < 200) { slow = slow * .95 + raw * .05; if (slow > 20 && (mirror > .25 || ratio > floor)) { if (mirror > .25) mirror = .25; else ratio = Math.max(floor, ratio * .85); slow = 14; seen = 0; size(); } }
   }
   function swap(k) {
     for (const f of films) {
-      const near = Math.abs(k - f.stop) < .6;
+      const near = Math.abs(k - f.stop) < .4;
       if (near && f.v.paused && !reduced) f.v.play().catch(() => {}); else if (!near && !f.v.paused) f.v.pause();
       if (f.v.readyState > 2 && !reduced) { f.m.material.uniforms.uMap.value = f.t; f.m.material.uniforms.uVideo.value = 1; }
     }

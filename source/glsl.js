@@ -9,11 +9,8 @@ vec3 sky(vec3 d){
   float s = max(dot(d, uSunDir), 0.);
   return c + uSun * (pow(s, 11.) * .2 + pow(s, 90.) * .45);
 }
+uniform sampler2D uNoise;
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float noise(vec2 p){
-  vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
-  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
-}
 vec3 haze(vec3 c, vec3 wp){
   vec3 v = wp - cameraPosition; float d = length(v);
   return mix(c, sky(normalize(vec3(v.x, abs(v.y) * .4, v.z))), 1. - exp(-pow(d / 62., 2.4)));
@@ -28,10 +25,12 @@ void main(){
   float disc = smoothstep(.99905, .9993, dot(d, uSunDir));
   c = mix(c, uSun * 1.25 + .12, disc);
   // thin high cloud, stretched by perspective
-  vec2 q = d.xz / (up + .16) * vec2(.9, 2.2) + uTime * .008;
-  float n = noise(q) * .55 + noise(q * 2.3 + 7.) * .3 + noise(q * 5.1) * .15;
-  float cl = smoothstep(.5, .92, n) * smoothstep(.02, .2, up) * (1. - smoothstep(.45, .9, up));
-  c = mix(c, uHor * .75 + uSun * .3, cl * .5);
+  if (up > .02) {
+    vec2 q = d.xz / (up + .16) * vec2(.11, .27) + uTime * .001;
+    float n = textureLod(uNoise, q, 0.).r * .72 + textureLod(uNoise, q * 2.7 + .4, 0.).r * .28;
+    float cl = smoothstep(.5, .86, n) * smoothstep(.02, .2, up) * (1. - smoothstep(.45, .9, up));
+    c = mix(c, uHor * .75 + uSun * .3, cl * .55);
+  }
   // stars
   if (uStars > .01) {
     vec2 g = vec2(atan(d.x, -d.z) * 60., d.y * 90.); vec2 id = floor(g);
@@ -39,11 +38,14 @@ void main(){
     c += smoothstep(.13, 0., length(o)) * step(.87, r) * uStars * (.55 + .45 * sin(uTime * (1. + r * 2.) + r * 60.)) * smoothstep(.06, .3, up);
   }
   // two far ridges sit on the horizon
-  float a = atan(d.x, -d.z) * 3.;
-  float r1 = .012 + .055 * noise(vec2(a * 2.1, 4.)) + .012 * noise(vec2(a * 9., 1.));
-  float r2 = .004 + .032 * noise(vec2(a * 3.7 + 20., 9.)) + .008 * noise(vec2(a * 15., 3.));
-  c = mix(c, mix(uHor, uMid, .42), (1. - smoothstep(r1 - .0015, r1 + .0015, up)) * .75);
-  c = mix(c, mix(uHor, uMid, .8) * .8, (1. - smoothstep(r2 - .0015, r2 + .0015, up)) * .8);
+  if (up < .09) {
+    float a = atan(d.x, -d.z);
+    float r1 = .008 + .066 * textureLod(uNoise, vec2(a * .8, .31), 0.).a;
+    float r2 = .001 + .042 * textureLod(uNoise, vec2(a * 1.4 + .5, .77), 0.).a;
+    float e = fwidth(up) + .0004;
+    c = mix(c, mix(uHor, uMid, .42), (1. - smoothstep(r1 - e, r1 + e, up)) * .75);
+    c = mix(c, mix(uHor, uMid, .8) * .8, (1. - smoothstep(r2 - e, r2 + e, up)) * .8);
+  }
   gl_FragColor = vec4(c, 1.);
   #include <colorspace_fragment>
 }`;
@@ -64,8 +66,7 @@ export const solidV = /* glsl */`varying vec3 vN, vP; void main(){ vec4 w = mode
 export const solidF = /* glsl */`${SKY}${LIT}
 uniform vec3 uCol; uniform float uGloss; varying vec3 vN, vP;
 void main(){
-  float grain = noise(vP.xy * 3.) * .05 + noise(vP.zy * 11.) * .04;
-  vec3 c = lit(uCol * (.95 + grain), normalize(vN), normalize(cameraPosition - vP), uGloss, vP.y);
+  vec3 c = lit(uCol, normalize(vN), normalize(cameraPosition - vP), uGloss, vP.y);
   gl_FragColor = vec4(haze(c, vP), 1.);
   #include <colorspace_fragment>
 }`;
@@ -75,8 +76,7 @@ export const pieceV = /* glsl */`
 attribute vec4 w1, w2, sc;
 uniform float uTime, uTurn, uIntro, uK, uCell1, uCell2, uFit;
 uniform vec3 uC1, uC2, uE1, uE2, uRayO, uRayD;
-varying vec3 vN, vP; varying float vR;
-mat2 rot(float a){ float s = sin(a), c = cos(a); return mat2(c, -s, s, c); }
+varying vec3 vC; varying vec2 vQ; varying float vR;
 vec4 word(vec4 w, vec3 C, vec3 E, float a, float cell){
   float s = sin(a), c = cos(a);
   vec3 p = vec3(w.x * c + w.z * s, mix(w.y, w.w, uTurn), -w.x * s + w.z * c) * uFit + C;
@@ -101,17 +101,16 @@ void main(){
   vec3 o = q.xyz - uRayO; vec3 near = uRayO + uRayD * dot(o, uRayD); vec3 away = q.xyz - near; float dd = length(away);
   float push = pow(max(1. - dd / 1.9, 0.), 2.);
   q.xyz += normalize(away + .001) * push * 1.5 + vec3(0., 0., (r - .3) * push * 3.);
-  float spin = (loose + push * .6) * (uTime * (.3 + r2) + r * 20.);
-  vec3 p = position * q.w, n = normal;
-  p.xz = rot(-a) * p.xz; n.xz = rot(-a) * n.xz;
-  p.xy = rot(spin) * p.xy; n.xy = rot(spin) * n.xy; p.yz = rot(spin * .7) * p.yz; n.yz = rot(spin * .7) * n.yz;
-  vP = q.xyz + p; vN = n; vR = r3;
-  gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
+  vC = q.xyz; vQ = position.xy; vR = r3;
+  vec4 v = viewMatrix * vec4(q.xyz, 1.); v.xy += position.xy * q.w * .5;
+  gl_Position = projectionMatrix * v;
 }`;
 export const pieceF = /* glsl */`${SKY}${LIT}
-uniform vec3 uAcc; varying vec3 vN, vP; varying float vR;
+uniform vec3 uAcc; varying vec3 vC; varying vec2 vQ; varying float vR;
 void main(){
-  vec3 V = normalize(cameraPosition - vP), N = normalize(vN);
+  float r2 = dot(vQ, vQ), r = sqrt(r2), e = fwidth(r);
+  float cover = 1. - smoothstep(1. - e * 1.5, 1., r); if (cover < .01) discard;
+  vec3 N = vec3(vQ, sqrt(max(1. - r2, 0.))) * mat3(viewMatrix), V = normalize(cameraPosition - vC);
   float acc = step(.86, vR);
   vec3 alb = mix(vec3(1., .97, .93), uAcc * 1.15, acc);
   float front = max(dot(N, normalize(V + vec3(-.5, .75, 0.))), 0.);
@@ -120,7 +119,7 @@ void main(){
   c += uSun * pow(1. - max(dot(N, V), 0.), 3.) * .7;
   vec3 R = reflect(-V, N); R.y = abs(R.y);
   c = mix(c, sky(R) * 1.15, .26) + pow(max(dot(R, normalize(vec3(-.4, .65, .65))), 0.), 60.) * .9;
-  gl_FragColor = vec4(haze(c, vP), 1.);
+  gl_FragColor = vec4(haze(c, vC), cover);
   #include <colorspace_fragment>
 }`;
 
@@ -142,20 +141,19 @@ export const haloF = /* glsl */`uniform vec3 uCol; uniform float uFade; varying 
 
 export const waterV = /* glsl */`uniform mat4 textureMatrix; varying vec4 vR; varying vec3 vP; void main(){ vR = textureMatrix * vec4(position, 1.); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 export const waterF = /* glsl */`${SKY}
-uniform sampler2D tDiffuse; uniform vec4 uRip[8]; varying vec4 vR; varying vec3 vP;
-float H(vec2 p){ return noise(p * vec2(.35, .8) + uTime * vec2(.12, .3)) * .6 + noise(p * vec2(1.1, 2.1) - uTime * vec2(.2, .35)) * .28 + noise(p * 4.3 + uTime * .5) * .1; }
+uniform sampler2D tDiffuse; uniform vec4 uRip[6]; uniform float uRings; varying vec4 vR; varying vec3 vP;
 void main(){
   vec3 V = cameraPosition - vP; float d = length(V); V /= d;
-  float e = .06 + d * .004;
-  float h0 = H(vP.xz); vec2 g = vec2(H(vP.xz + vec2(e, 0.)) - h0, H(vP.xz + vec2(0., e)) - h0) / e;
-  g *= .11 / (1. + d * .03);
-  for (int i = 0; i < 8; i++) {
-    vec2 o = vP.xz - uRip[i].xy; float l = length(o), t = uTime - uRip[i].z;
-    float w = (l - t * 1.9) * 5.; g += o / max(l, .01) * cos(w) * exp(-w * w * .06) * exp(-t * 1.5) * uRip[i].w;
+  vec2 p = vP.xz;
+  vec2 g = texture2D(uNoise, p * vec2(.05, .11) + uTime * vec2(.011, .03)).gb + texture2D(uNoise, p * vec2(.14, .25) - uTime * vec2(.018, .034)).gb - 1.;
+  g *= .3 / (1. + d * .03);
+  if (uRings > .5) for (int i = 0; i < 6; i++) {
+    vec2 o = p - uRip[i].xy; float l = length(o), t = uTime - uRip[i].z;
+    float w = (l - t * 1.9) * 5.; g += o / max(l, .01) * cos(w) * exp(-w * w * .06 - t * 1.5) * uRip[i].w;
   }
   vec3 N = normalize(vec3(-g.x, 1., -g.y));
   vec2 uv = vR.xy / vR.w + g * vec2(.32, .5);
-  vec3 r = texture2D(tDiffuse, uv).rgb * .4 + texture2D(tDiffuse, uv + vec2(0., .006)).rgb * .3 + texture2D(tDiffuse, uv + vec2(.0015, -.009)).rgb * .3;
+  vec3 r = (texture2D(tDiffuse, uv + vec2(0., .004)).rgb + texture2D(tDiffuse, uv - vec2(0., .006)).rgb) * .5;
   float f = .02 + .98 * pow(1. - max(dot(N, V), 0.), 4.);
   vec3 deep = uTop * .5 + uMid * .12;
   vec3 c = mix(deep, r, clamp(.32 + f * .75, 0., .97));

@@ -43,7 +43,7 @@ nav button::after{content:"";width:.5rem;height:.5rem;border-radius:1rem;backgro
 nav button[aria-current]::after{transform:scale(1.9);opacity:1}
 nav button:is(:hover,:focus-visible) span{opacity:1;transform:none}
 main{position:relative}
-section{height:240vh;height:240svh;position:relative}
+section{height:200vh;height:200svh;position:relative}
 section:last-child{height:100vh;height:100svh}
 .panel{position:sticky;top:0;height:100vh;height:100svh;padding:6rem var(--pad) clamp(1.75rem,4vw,3.5rem);display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:1.1rem;will-change:transform,opacity;pointer-events:none;text-shadow:0 0 1.6rem rgb(0 20 40/.35)}
 .panel:not(.off) :is(a,button){pointer-events:auto}
@@ -66,7 +66,7 @@ section{--shade:6 38 60}#leadx{--shade:0 22 18}#nara{--shade:62 10 26}#luma{--sh
  .panel,.work .panel{justify-content:flex-end;max-width:none;padding-bottom:max(1.75rem,env(safe-area-inset-bottom))}
  .open{flex-direction:column;align-items:flex-start;gap:1.1rem}.open p{margin:0;font-size:1.0625rem}
  h2{font-size:clamp(2.8rem,13vw,4.5rem)}
- .work .panel::before,[dir=rtl] .work .panel::before{width:100vw;background:linear-gradient(to top,rgb(var(--shade)/.88),rgb(var(--shade)/.68) 44%,transparent 68%)}
+ .work .panel::before,[dir=rtl] .work .panel::before{width:100vw;background:linear-gradient(to top,rgb(var(--shade)/.88),rgb(var(--shade)/.7) 42%,transparent 56%)}
 }
 @media(max-height:560px){h1,h2{font-size:2.4rem}.panel{padding-top:4.5rem;gap:.6rem}}
 /* no 3D: an ordinary page with the same content */
@@ -103,6 +103,7 @@ section{--shade:6 38 60}#leadx{--shade:0 22 18}#nara{--shade:62 10 26}#luma{--sh
    <h2>Lead X</h2>
    <p data-ar="موقع لشركة تدريب واستشارات. يعبر الزائر من خلال الشعار إلى قاعة تعيد تشكيل نفسها لكل قسم.">A website for a training company. Visitors travel through its logo into a hall that rebuilds itself for every section.</p>
    <p class="meta" data-ar="React، Three.js، GSAP. مكتمل ولم يُنشر بعد.">React, Three.js, GSAP. Built, not launched yet.</p>
+   <div class="row"><a class="btn" href="demos/leadx/" data-ar="ادخل الموقع" data-ar-href="demos/leadx/ar/">Enter the site</a></div>
    <img class="shot" src="media/leadx.webp" width="1600" height="900" loading="lazy" alt="Lead X home page with a metal and green glass logo">
   </div>
  </section>

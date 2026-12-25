@@ -14,4 +14,6 @@ npm run build
 
 The greeting is one sculpture. Each pearl stores a place in the English word (x, y) and in the Arabic word (z, y), so a quarter turn changes the language.
 
+`demos/leadx/` is a build of the separate Lead X project, made with the base address `/portfolio/demos/leadx/` and hidden from search engines.
+
 Without WebGL the page falls back to plain text and pictures. With reduced motion it cuts between scenes instead of flying.
