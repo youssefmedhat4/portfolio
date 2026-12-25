@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interactive websites in Arabic and English</title>
+<meta name="description" content="Interactive 3D websites and app interfaces, built for Arabic and English.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%23123c34' d='M0 0h16v32H0z'/><path fill='%23f2cf4a' d='M16 0h16v32H16z'/></svg>">
+<style>
+@font-face{font-family:Alexandria;src:url(fonts/alexandria-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Alexandria;src:url(fonts/alexandria-arabic-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF}
+:root{--mist:#d9e5e0;--pale:#eef4f1;--pine:#123c34;--moss:#3c5f57;--sun:#f2cf4a;--gap:clamp(1.25rem,4vw,4rem)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--mist);color:var(--pine);font:400 1.0625rem/1.65 Alexandria,system-ui,sans-serif}
+[lang=ar] body{line-height:1.85}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0;padding:0}
+h1,h2{font-weight:600;text-wrap:balance}
+h1{font-size:clamp(2.1rem,5.6vw,4.75rem);line-height:1.08;letter-spacing:-.035em;max-width:16ch}
+h2{font-size:clamp(1.7rem,3.4vw,2.9rem);line-height:1.15;letter-spacing:-.025em}
+h3{font-size:1.125rem;font-weight:600}
+[lang=ar] :is(h1,h2){letter-spacing:0;line-height:1.4}
+p{max-width:62ch}
+img,video{display:block;width:100%;height:auto}
+a{color:inherit;text-underline-offset:.25em}
+:focus-visible{outline:3px solid var(--pine);outline-offset:3px}
+.skip{position:absolute;inset-inline-start:1rem;top:-5rem;background:var(--sun);padding:.75rem 1rem;z-index:2}.skip:focus{top:1rem}
+header{padding:var(--gap);display:grid;gap:clamp(2rem,5vw,4rem)}
+.intro{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2rem;align-items:start}
+.switch{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--pine);direction:ltr}
+.switch button{font:600 1rem/1 Alexandria,sans-serif;min-height:3.25rem;padding:0 1.1rem;border:0;background:none;color:var(--pine);cursor:pointer}
+.switch button[aria-pressed=true]{background:var(--pine);color:var(--sun)}
+.lead{display:flex;flex-wrap:wrap;gap:1.5rem 3rem;align-items:center;justify-content:space-between}
+.lead p{font-size:1.2rem;max-width:48ch}
+.btn{display:inline-flex;align-items:center;min-height:3.25rem;padding:.5rem 1.5rem;background:var(--sun);color:var(--pine);font:600 1rem/1.3 Alexandria,sans-serif;text-decoration:none;border:0;cursor:pointer}
+.btn:hover{background:#ffe06a}
+.film{background:#03130f}
+.work{padding:clamp(1.75rem,4vw,3.5rem) var(--gap) clamp(4rem,9vw,8rem);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:1.5rem var(--gap)}
+.work>div{display:grid;gap:1.25rem;align-content:start;justify-items:start}
+.state{color:var(--moss);font-size:1rem}
+.nara{background:var(--pale)}
+.pics{display:grid;grid-template-columns:2fr 1fr;gap:4px}
+.pics img{height:100%;object-fit:cover}.pics img:first-child{grid-row:span 2}
+.luma{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:var(--gap);padding:clamp(4rem,9vw,8rem) var(--gap);align-items:center}
+.luma>div:first-child{display:grid;gap:1.25rem;justify-items:start}
+.phones{display:grid;grid-template-columns:repeat(2,minmax(0,17rem));gap:1.25rem;justify-content:center}
+.phones>*{border-radius:1.6rem;background:#fff}
+.offer{background:var(--pine);color:var(--pale);padding:clamp(4rem,9vw,7rem) var(--gap);display:grid;gap:3rem}
+.offer dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.5rem var(--gap)}
+.offer dt{font-weight:600;font-size:1.25rem;color:var(--sun);margin-bottom:.6rem}
+.offer :focus-visible{outline-color:var(--sun)}
+footer{padding:clamp(4rem,9vw,7rem) var(--gap);display:grid;gap:1.5rem}
+@media(max-width:800px){
+ .intro{grid-template-columns:1fr}.switch{order:-1;justify-self:start}
+ .work,.luma,.offer dl{grid-template-columns:1fr}
+ .pics{grid-template-columns:1fr 1fr}.pics img:first-child{grid-row:auto;grid-column:1/-1}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<a class="skip" href="#work" data-ar="انتقل إلى الأعمال">Skip to the work</a>
+<header>
+ <div class="intro">
+  <h1 data-ar="مواقع تفاعلية ثلاثية الأبعاد بالعربية والإنجليزية">Interactive 3D websites, in Arabic and English</h1>
+  <div class="switch" role="group" aria-label="Language / اللغة">
+   <button type="button" data-lang="en" lang="en" aria-pressed="true">English</button>
+   <button type="button" data-lang="ar" lang="ar" aria-pressed="false">العربية</button>
+  </div>
+ </div>
+ <div class="lead">
+  <p data-ar="أبني مواقع وواجهات تطبيقات يتفاعل معها الزائر. بدّل اللغة وستنعكس الصفحة كلها، كما ستنعكس صفحات موقعك.">I build websites and app interfaces that visitors can move through. Switch the language and this whole page mirrors, the way yours will.</p>
+  <a class="btn" href="#work" data-ar="شاهد الأعمال">See the work</a>
+ </div>
+</header>
+<main id="work">
+<section aria-labelledby="t1">
+ <div class="film">
+  <video id="film" src="media/leadx.mp4" poster="media/leadx.webp" width="1280" height="720" muted loop playsinline preload="metadata" aria-label="Lead X website film"></video>
+ </div>
+ <div class="work">
+  <div>
+   <h2 id="t1">Lead X</h2>
+   <p class="state" data-ar="موقع لشركة تدريب واستشارات. مكتمل محليًا ولم يُنشر بعد.">Website for a training and consulting company. Built, not yet launched.</p>
+   <button class="btn" type="button" id="play">Play film</button>
+  </div>
+  <div>
+   <p data-ar="الشعار نفسه أصبح مكانًا. يمر الزائر عبر حرف X إلى قاعة تعيد فيها 140 قطعة معدنية تشكيل نفسها لكل قسم.">The logo becomes a place. Visitors scroll through the X into a hall where 140 metal pieces rebuild themselves for each section.</p>
+   <p data-ar="للنسخة العربية صفحة مستقلة تُقرأ من اليمين إلى اليسار، وللهواتف نسخة أقصر وأخف.">Arabic has its own right-to-left page, and phones get a shorter, lighter version.</p>
+   <img src="media/leadx-ar.webp" width="1440" height="900" loading="lazy" alt="Arabic version of the Lead X home page, laid out right to left" data-ar-alt="النسخة العربية من الصفحة الرئيسية لموقع Lead X">
+   <p class="state" data-ar="React، Three.js، GSAP">React, Three.js and GSAP</p>
+  </div>
+ </div>
+</section>
+<section class="nara" aria-labelledby="t2">
+ <div class="pics">
+  <img src="media/nara.webp" width="1280" height="800" loading="lazy" alt="Three 3D apartment buildings beside a list of homes with filters and prices" data-ar-alt="ثلاثة مبانٍ سكنية ثلاثية الأبعاد بجانب قائمة وحدات مع الأسعار والتصفية">
+  <img src="media/nara-room.webp" width="1280" height="800" loading="lazy" alt="Living room of a home at sunset, with room shortcuts" data-ar-alt="غرفة معيشة وقت الغروب مع أزرار التنقل بين الغرف">
+  <img src="media/nara-evening.webp" width="1280" height="800" loading="lazy" alt="Terrace of the same home at night" data-ar-alt="شرفة الوحدة نفسها ليلًا">
+ </div>
+ <div class="work">
+  <div>
+   <h2 id="t2">NARA</h2>
+   <p class="state" data-ar="مشروع تجريبي لتسويق العقارات. الوحدات والأسعار أمثلة.">Concept for property sales. Homes and prices are samples.</p>
+   <a class="btn" href="demos/nara.html" data-ar="افتح التجربة الحية">Open the live demo</a>
+   <p class="state" data-ar="الحجم 31 ميجابايت، والأفضل على حاسوب.">31 MB, best on a computer.</p>
+  </div>
+  <div>
+   <p data-ar="يختار المشتري مبنى، ويدخل الوحدة، وينتقل بين غرفها، ويغيّر وقت اليوم ليرى الإضاءة، ثم يقارن بين وحدتين.">Buyers pick a building, step inside a home, walk its rooms, change the time of day to see the light, then compare two homes.</p>
+   <p class="state" data-ar="Three.js، WebGL">Three.js and WebGL</p>
+  </div>
+ </div>
+</section>
+<section class="luma" aria-labelledby="t3">
+ <div>
+  <h2 id="t3">Luma Clinic</h2>
+  <p class="state" data-ar="نموذج تطبيق لعيادة. المرضى والأطباء والمواعيد من الخيال.">Clinic app prototype. Patients, doctors and visits are fictional.</p>
+  <p data-ar="يبحث المريض عن طبيب، ويحجز أول موعد متاح، ويعيد جدولته، ويرى مواعيد العائلة في تقويم واحد.">Patients find a doctor, book the earliest opening, reschedule it and see the family's visits in one calendar.</p>
+  <p class="state" data-ar="React Native، Expo، مع نسخة Flutter">React Native and Expo, with a Flutter version</p>
+  <a class="btn" href="demos/luma.html" data-ar="افتح النموذج">Open the prototype</a>
+  <p class="state" data-ar="رمز الدخول التجريبي: 2041">Demo PIN: 2041</p>
+ </div>
+ <div class="phones">
+  <video src="media/luma.mp4" poster="media/luma-home.webp" width="540" height="1168" controls muted playsinline preload="none" aria-label="Luma Clinic booking walkthrough"></video>
+  <img src="media/luma-booked.webp" width="739" height="1600" loading="lazy" alt="Booking confirmed screen with doctor, date and price" data-ar-alt="شاشة تأكيد الحجز مع الطبيب والموعد والسعر">
+ </div>
+</section>
+<section class="offer" aria-labelledby="t4">
+ <h2 id="t4" data-ar="ما يمكنني بناؤه لك">What I can build for you</h2>
+ <dl>
+  <div><dt data-ar="موقع أو صفحة هبوط">A website or landing page</dt><dd data-ar="بالعربية أو الإنجليزية أو كلتيهما، ومناسب للهاتف.">Arabic, English or both, and made to work on phones.</dd></div>
+  <div><dt data-ar="مشهد ثلاثي الأبعاد">A 3D scene or viewer</dt><dd data-ar="لمنتج أو عقار أو شعار، يعمل في المتصفح دون تثبيت.">For a product, a property or a logo. It runs in the browser with nothing to install.</dd></div>
+  <div><dt data-ar="نموذج تطبيق">An app prototype</dt><dd data-ar="شاشات تعمل باللمس لتختبر فكرتك قبل بناء النظام الكامل.">Working screens to test your idea before you pay for the full system.</dd></div>
+ </dl>
+</section>
+</main>
+<footer>
+ <h2 data-ar="لديك مشروع؟">Have a project in mind?</h2>
+ <p data-ar="راسلني على المنصة التي وجدتني فيها. أخبرني بما تحتاجه، وموعد التسليم، وأي موقع يعجبك.">Message me on the platform where you found me. Tell me what you need, when you need it, and one site you like.</p>
+ <p class="state" data-ar="أستخدم أدوات البرمجة بالذكاء الاصطناعي، مثل Claude Code، في عملي اليومي.">I use AI coding tools, such as Claude Code, in my daily work.</p>
+</footer>
+<script>
+const root=document.documentElement,film=document.getElementById('film'),play=document.getElementById('play');
+const title={en:document.title,ar:'مواقع تفاعلية بالعربية والإنجليزية'};
+document.querySelectorAll('[data-ar]').forEach(e=>e.dataset.en=e.textContent);
+document.querySelectorAll('[data-ar-alt]').forEach(e=>e.dataset.enAlt=e.alt);
+const label=()=>play.textContent={en:['Play film','Pause film'],ar:['تشغيل الفيلم','إيقاف الفيلم']}[root.lang][film.paused?0:1];
+function setLang(l){
+ root.lang=l;root.dir=l==='ar'?'rtl':'ltr';document.title=title[l];
+ document.querySelectorAll('[data-ar]').forEach(e=>e.textContent=e.dataset[l]);
+ document.querySelectorAll('[data-ar-alt]').forEach(e=>e.alt=e.dataset[l+'Alt']);
+ document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===l));
+ label();
+}
+document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{setLang(b.dataset.lang);history.replaceState(null,'',b.dataset.lang==='ar'?'?lang=ar':location.pathname)});
+film.onplay=film.onpause=label;
+play.onclick=()=>film.paused?film.play():film.pause();
+setLang(new URLSearchParams(location.search).get('lang')==='ar'?'ar':'en');
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches)film.play().catch(()=>{});
+</script>
+</body>
+</html>
