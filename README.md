@@ -1,6 +1,6 @@
 # Portfolio
 
-One camera flight over water, past three projects, in English and Arabic: https://youssefmedhat4.github.io/portfolio/
+One camera flight over water, past four projects, in English and Arabic: https://youssefmedhat4.github.io/portfolio/
 
 - `index.html` holds all text and styles. Arabic text sits in the `data-ar` attributes.
 - `source/main.js` is the world, camera and motion. `source/glsl.js` holds the shaders.
@@ -13,6 +13,8 @@ npm run build
 ```
 
 The greeting is one sculpture. Each pearl stores a place in the English word (x, y) and in the Arabic word (z, y), so a quarter turn changes the language.
+
+`demos/mirrora/` is a build of the separate Mirrora project, made there with `npm run build:demo`. It is a concept, not the official shop: it carries a label, ordering is off and it is hidden from search engines.
 
 `demos/leadx/` is a build of the separate Lead X project, made with the base address `/portfolio/demos/leadx/` and hidden from search engines.
 

@@ -1,0 +1,1 @@
+var e={view:`3D view of`,light:`Light`,size:`True size`,closer:`Zoom in`,farther:`Zoom out`,reset:`Reset view`,person:`170 cm person`,approx:`approximate`},t={view:`عرض ثلاثي الأبعاد لـ`,light:`الإضاءة`,size:`الحجم الحقيقي`,closer:`تكبير`,farther:`تصغير`,reset:`إعادة الضبط`,person:`شخص طوله ١٧٠ سم`,approx:`تقريبي`};export{e as n,t};

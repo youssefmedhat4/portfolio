@@ -93,7 +93,7 @@ void main(){
   vec4 Z = vec4(S, .1 + r2 * r2 * .22);
   float i = smoothstep(r * .35, .65 + r * .35, uIntro);
   float h = (1. - smoothstep(.16 + r * .16, .46 + r * .2, uK)) * i;
-  float e = smoothstep(3.42 + r * .2, 3.74 + r * .22, uK);
+  float e = smoothstep(4.42 + r * .2, 4.74 + r * .22, uK);
   vec4 q = mix(mix(Z, A, h), B, e);
   float loose = 1. - max(h, e);
   q.y += sin(loose * 3.14159) * (1. + r3 * 3.);
