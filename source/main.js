@@ -32,7 +32,11 @@ toggle.onclick = () => { setLang(!arabic); history.replaceState(null, '', arabic
 const lenis = reduced ? null : new Lenis({ lerp: .15 });
 const go = i => { const y = spots[i].offsetTop; lenis ? lenis.scrollTo(y, { duration: 1.8, easing: t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2 }) : scrollTo(0, y); };
 $$('[data-go]').forEach(b => b.onclick = () => go(+b.dataset.go));
-const place = () => clamp(scrollY / sections[0].offsetHeight, 0, sections.length - 1);
+// Layout is measured when it changes, not on every frame.
+let tall1 = 1, moreTop = 0, moreEnd = 0, lastTop = 0;
+const measure = () => { tall1 = sections[0].offsetHeight; moreTop = more.offsetTop; moreEnd = moreTop + more.offsetHeight; lastTop = sections.at(-1).offsetTop; };
+new ResizeObserver(measure).observe($('main')); measure();
+const place = () => clamp(scrollY / tall1, 0, sections.length - 1);
 
 let world = null;
 try { world = await build(); } catch (e) { console.warn('3D is unavailable, showing the flat page.', e); }
@@ -83,6 +87,9 @@ async function build() {
     shader: { name: 'Water', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } }, vertexShader: G.waterV, fragmentShader: G.waterF },
   });
   Object.assign(water.material.uniforms, U, { uRip: { value: rip }, uRings: rings });
+  // Phones redraw the reflection every second frame. The ripples hide the difference.
+  const mirrorDraw = water.onBeforeRender; let odd = 0;
+  water.onBeforeRender = (...a) => { if (!small || odd++ % 2 === 0) mirrorDraw.apply(water, a); };
   water.rotation.x = -Math.PI / 2; water.position.z = -90; scene.add(water);
 
   /* route: where the camera rests, and what stands in front of it */
@@ -194,17 +201,18 @@ async function build() {
   ball(mirr, .9, -3, 1.7, 5.2, gold); ball(mirr, .42, 2.9, 1.2, 5.8, stone); shade(mirr, 3, 2.3, -3, .78, 5.2); shade(mirr, 1.4, 1.1, 2.9, .78, 5.8);
 
   /* sizes */
-  let w = 1, h = 1, tall = false, fits = [1, 1, 1, 1, 1, 1], ratio = Math.min(devicePixelRatio, small ? 2 : 1.5), mirror = .42;
-  const floor = Math.min(devicePixelRatio, small ? 1.7 : 1);
+  let w = 1, h = 1, tall = false, fits = [1, 1, 1, 1, 1, 1], ratio = Math.min(devicePixelRatio, small ? 1.8 : 1.5), mirror = small ? .3 : .42;
+  const floor = Math.min(devicePixelRatio, small ? 1.3 : 1);
   function size() {
-    w = innerWidth; h = innerHeight; tall = w / h < .85; cam.aspect = w / h; cam.fov = tall ? 58 : 40;
+    w = canvas.clientWidth; h = canvas.clientHeight; tall = w / h < .85; cam.aspect = w / h; cam.fov = tall ? 58 : 40;
     const vis = 2 * 18 * Math.tan(cam.fov * Math.PI / 360) * cam.aspect;
     fits = [W, 12.9, 16, 17, 13.4, W].map((x, i) => Math.min(1, vis * (tall ? .94 : i && i < LAST ? .56 : .74) / x));
     groups.forEach((g, i) => g.scale.setScalar(fits[i])); S.uFit.value = fits[0];
     gl.setPixelRatio(ratio); gl.setSize(w, h, false);
     const r = Math.min(720, Math.round(h * ratio * mirror)); water.getRenderTarget().setSize(Math.round(r * Math.min(2, w / h)), r); wake();
   }
-  addEventListener('resize', size);
+  // The canvas is as tall as the screen without the address bar, so the bar sliding away mid-scroll rebuilds nothing.
+  addEventListener('resize', () => { if (canvas.clientWidth !== w || canvas.clientHeight !== h) size(); });
 
   /* pointer: parts the blocks, leaves rings on the water, leans the camera */
   const ptr = { x: 0, y: 0, tx: 0, ty: 0, on: false }, ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), flat = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3(); let lastRip = 0;
@@ -243,9 +251,10 @@ async function build() {
   }
 
   /* text follows the same clock */
+  const seenAs = [];
   function text(k) {
-    panels.forEach((p, i) => { const d = k - i, o = d < 0 ? ss(-.16, -.02, d) : i === LAST ? 1 : 1 - ss(.1, .28, d); p.style.opacity = o; p.style.transform = `translate3d(0,${d < 0 ? (1 - o) * 40 : -(1 - o) * 40}px,0)`; p.classList.toggle('off', o < .5); });
-    const n = Math.round(k) + (scrollY > sections[LAST].offsetTop - innerHeight / 2 ? 1 : 0); if (n !== shown) { shown = n; stops.forEach((s, i) => i === n ? s.setAttribute('aria-current', 'true') : s.removeAttribute('aria-current')); }
+    panels.forEach((p, i) => { const d = k - i, o = d < 0 ? ss(-.16, -.02, d) : i === LAST ? 1 : 1 - ss(.1, .28, d); if (o === seenAs[i]) return; seenAs[i] = o; p.style.opacity = o; p.style.transform = `translate3d(0,${d < 0 ? (1 - o) * 40 : -(1 - o) * 40}px,0)`; p.classList.toggle('off', o < .5); });
+    const n = Math.round(k) + (scrollY > lastTop - h / 2 ? 1 : 0); if (n !== shown) { shown = n; stops.forEach((s, i) => i === n ? s.setAttribute('aria-current', 'true') : s.removeAttribute('aria-current')); }
   }
   // Faded links stay in the tab order, so travel to a section when focus lands in it.
   sections.forEach((s, i) => s.addEventListener('focusin', () => { if (Math.abs(scrollY - s.offsetTop) > s.offsetHeight * .3) go(spots.indexOf(s)); }));
@@ -253,13 +262,18 @@ async function build() {
   size();
   // Compile every monument now, so the first flight does not stall.
   pose(0, 0); groups.forEach(g => { g.visible = true; }); await gl.compileAsync(scene, cam);
-  let k = place(), last = performance.now(), slow = 0, seen = 0, intro = reduced ? 1 : 0, still = -1;
+  // Compiling is not enough: shapes reach the graphics chip on their first draw. Draw everything once, still hidden.
+  const culled = []; scene.traverse(o => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+  gl.render(scene, cam); for (const o of culled) o.frustumCulled = true;
+  const touch = matchMedia('(pointer:coarse)').matches; let moving = false, k = place(), last = performance.now(), slow = 0, seen = 0, intro = reduced ? 1 : 0, still = -1;
   function frame(now) {
     requestAnimationFrame(frame); lenis?.raf(now);
     if (document.hidden || document.visibilityState === 'hidden') { last = now; return; }
     const raw = now - last, dt = Math.min(.05, raw / 1000); last = now;
-    k = place(); text(k);
-    const m = more.getBoundingClientRect(); bar.classList.toggle('solid', m.top < -180 && m.bottom > 330); if (m.top < -270 && m.bottom > h + 330) { seen = 0; return; } // fully covered: nothing to draw
+    const at = place(), top = moreTop - scrollY, end = moreEnd - scrollY; text(at);
+    // Lenis smooths a wheel but leaves touch alone, so on phones the camera eases after the finger instead.
+    const was = k; k = touch && !reduced ? lerp(k, at, 1 - Math.exp(-dt * 9)) : at; moving = Math.abs(k - was) > dt * .04;
+    bar.classList.toggle('solid', top < -180 && end > 330); if (top < -270 && end > h + 330) { seen = 0; return; } // fully covered: nothing to draw
     if (reduced) { // no flight: cut to the nearest stop, and draw only when something changed
       const n = Math.round(k); if (n === still && !dirty) return;
       const first = still < 0; still = n; dirty = false; turn = S.uTurn.value = arabic ? 1 : 0; side = arabic ? -1 : 1;
@@ -275,11 +289,11 @@ async function build() {
     if (ptr.on) { v2.set(ptr.x, ptr.y); ray.setFromCamera(v2, cam); S.uRayO.value.copy(ray.ray.origin); S.uRayD.value.copy(ray.ray.direction); } else S.uRayO.value.y -= dt * 40;
     swap(k); gl.render(scene, cam);
     // Frames running long: soften the reflection first, then the picture, but never below a sharp minimum.
-    if (++seen > 40 && raw < 200) { slow = slow * .95 + raw * .05; if (slow > 20 && (mirror > .25 || ratio > floor)) { if (mirror > .25) mirror = .25; else ratio = Math.max(floor, ratio * .85); slow = 14; seen = 0; size(); } }
+    if (++seen > 40 && raw < 200) { slow = slow * .95 + raw * .05; if (slow > 20 && (mirror > .25 || ratio > floor)) { if (mirror > .25) mirror = .25; else ratio = Math.max(floor, ratio * .8); slow = 14; seen = 0; size(); } }
   }
   function swap(k) {
     for (const f of films) {
-      const near = Math.abs(k - f.stop) < .4;
+      const near = Math.abs(k - f.stop) < .4 && !(small && moving); // a phone cannot spare the time to load video frames mid-flight
       if (near && f.v.paused && !reduced) f.v.play().catch(() => {}); else if (!near && !f.v.paused) f.v.pause();
       if (f.v.readyState > 2 && !reduced) { f.m.material.uniforms.uMap.value = f.t; f.m.material.uniforms.uVideo.value = 1; }
     }

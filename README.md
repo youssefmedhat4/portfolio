@@ -20,4 +20,6 @@ The greeting is one sculpture. Each pearl stores a place in the English word (x,
 
 The `#more` page in `index.html` lists everything else. It scrolls over the last scene, and the 3D stops drawing while the page covers it. To add a project, copy a row. The numbers in the data agent example come from the Company Data Agent's demo database.
 
+On phones the camera eases after the finger, the reflection is redrawn every second frame, and videos pause while the page moves. Everything is drawn once before the page appears, so the first scroll does not stall. The canvas is `100lvh` tall so the address bar never forces a rebuild.
+
 Without WebGL the page falls back to plain text and pictures. With reduced motion it cuts between scenes instead of flying.
