@@ -50,9 +50,9 @@ async function build() {
   const P = [
     { top: '#073a5c', mid: '#2b8199', hor: '#ffa869', sun: '#ffb066', acc: '#e8553a', dir: [-.5, .13, -1], stars: 0 },
     { top: '#011512', mid: '#064237', hor: '#1f9f73', sun: '#7dffc4', acc: '#25c98a', dir: [.7, .42, -1], stars: .8 },
+    { top: '#33261f', mid: '#8a6a4f', hor: '#ffdcae', sun: '#ffe3b4', acc: '#d9a441', dir: [-.55, .16, -1], stars: 0 },
     { top: '#2b1230', mid: '#9a3340', hor: '#ff9a4a', sun: '#ff8a3c', acc: '#ffcf6b', dir: [.42, .1, -1], stars: 0 },
     { top: '#17357c', mid: '#4a73bd', hor: '#f0b3b0', sun: '#ffd2b8', acc: '#2d4fae', dir: [.62, .36, -1], stars: 0 },
-    { top: '#33261f', mid: '#8a6a4f', hor: '#ffdcae', sun: '#ffe3b4', acc: '#d9a441', dir: [-.55, .16, -1], stars: 0 },
     { top: '#040b20', mid: '#0f2c5c', hor: '#5a86b8', sun: '#cfe2ff', acc: '#ffb27a', dir: [.36, .4, -1], stars: 1 },
   ].map(p => ({ top: C(p.top), mid: C(p.mid), hor: C(p.hor), sun: C(p.sun), acc: C(p.acc), dir: new THREE.Vector3(...p.dir).normalize(), stars: p.stars }));
 
@@ -86,7 +86,7 @@ async function build() {
   water.rotation.x = -Math.PI / 2; water.position.z = -90; scene.add(water);
 
   /* route: where the camera rests, and what stands in front of it */
-  const REST = [18, -27, -82, -137, -192, -237], AT = [0, -45, -100, -155, -210, -255], EYE = 2.3, CROSS = [3.6, 4.1, 3.7, 3, 4.2, 0], LAST = AT.length - 1;
+  const REST = [18, -27, -82, -137, -192, -237], AT = [0, -45, -100, -155, -210, -255], EYE = 2.3, CROSS = [3.6, 4.1, 4.2, 3.7, 3, 0], LAST = AT.length - 1;
 
   /* the sculpture that reads two ways */
   const W = 11.5, HMAX = 4.6;
@@ -156,7 +156,7 @@ async function build() {
   const glow = halo(lead, 30, 20, '#1fae7a', 4.8, -2.5);
 
   // NARA: three arches, each a window into the property
-  const nara = groups[2], clay = solid('#d8795a', .3), clayD = solid('#b2503f', .3);
+  const nara = groups[3], clay = solid('#d8795a', .3), clayD = solid('#b2503f', .3);
   disc(nara, 12, clayD);
   const windows = [];
   for (const [w, h, x, z, a, src, crop] of [[5.4, 8.2, 0, 0, 0, 'media/nara-day.webp'], [4, 6.2, -6.1, 1.7, .42, 'media/nara-in.webp'], [4, 6.2, 6.1, 1.7, -.42, 'media/nara-out.webp']]) {
@@ -168,10 +168,10 @@ async function build() {
   ball(nara, 1.1, -3.4, 1.9, 5, solid('#ffd9a0', 1)); ball(nara, .5, 3.2, 1.25, 5.6, clay); shade(nara, 3.6, 2.8, -3.4, .78, 5); shade(nara, 1.7, 1.3, 3.2, .78, 5.6);
 
   // Luma: phones standing in the water like stones
-  const luma = groups[3], bone = solid('#f3f1f2', 1), slate = solid('#20294a', 1.2);
+  const luma = groups[4], bone = solid('#f3f1f2', 1), slate = solid('#20294a', 1.2);
   disc(luma, 9, bone, 2);
   const phones = [];
-  const f2 = film(small ? 'media/luma-s.mp4' : 'media/luma.mp4', 3, 'media/luma-home.webp');
+  const f2 = film(small ? 'media/luma-s.mp4' : 'media/luma.mp4', 4, 'media/luma-home.webp');
   for (const [x, z, a, h, map] of [[0, 0, 0, 7.6, f2.still], [-4.7, 1.6, .4, 6.4, pic('media/luma-booked.webp')], [4.7, 1.6, -.4, 6.4, pic('media/luma-home.webp')]]) {
     const w = h * .4625, g = new THREE.Group(); g.position.set(x, .75 + h / 2, z); g.rotation.y = a; luma.add(g); shade(luma, w * 1.9, 3, x, .47 + w * .001, z, .5, a);
     add(extrude(round(w + .26, h + .26, .48), .28, .05), slate, 0, 0, 0, g);
@@ -180,9 +180,9 @@ async function build() {
   ball(luma, .9, -2.6, 1.35, 5.4, solid('#8fb0e6', 1.2)); ball(luma, 1.4, 4.6, 1.85, -3.4, bone); ball(luma, .42, 2.5, .88, 5.2, solid('#f2a58f', 1)); shade(luma, 3, 2.4, -2.6, .48, 5.4, .45); shade(luma, 1.4, 1.1, 2.5, .48, 5.2, .45);
 
   // Mirrora: three gold mirrors, and the way on leads through the middle one
-  const mirr = groups[4], gold = solid('#d8a94e', 2.2), stone = solid('#8d7f70', .6);
+  const mirr = groups[2], gold = solid('#d8a94e', 2.2), stone = solid('#8d7f70', .6);
   disc(mirr, 11, stone);
-  const f3 = film(small ? 'media/mirrora-s.mp4' : 'media/mirrora.mp4', 4, 'media/mirrora-shape.webp'), glass = [], glows = [];
+  const f3 = film(small ? 'media/mirrora-s.mp4' : 'media/mirrora.mp4', 2, 'media/mirrora-shape.webp'), glass = [], glows = [];
   for (const [w, h, x, z, a, map] of [[5.6, 8.4, 0, 0, 0, f3.still], [3.7, 5.75, -5.9, 1.9, .42, pic('media/mirrora-room.webp')], [3.7, 5.75, 5.9, 1.9, -.42, pic('media/mirrora-hall.webp')]]) {
     const s = arch(w + .56, h + .28), g = new THREE.Group(); g.position.set(x, 1 + h / 2, z); g.rotation.y = a; mirr.add(g);
     s.holes.push(new THREE.Path(arch(w, h).getPoints(48).map(p => new THREE.Vector2(p.x, p.y))));
@@ -199,7 +199,7 @@ async function build() {
   function size() {
     w = innerWidth; h = innerHeight; tall = w / h < .85; cam.aspect = w / h; cam.fov = tall ? 58 : 40;
     const vis = 2 * 18 * Math.tan(cam.fov * Math.PI / 360) * cam.aspect;
-    fits = [W, 12.9, 17, 13.4, 16, W].map((x, i) => Math.min(1, vis * (tall ? .94 : i && i < LAST ? .56 : .74) / x));
+    fits = [W, 12.9, 16, 17, 13.4, W].map((x, i) => Math.min(1, vis * (tall ? .94 : i && i < LAST ? .56 : .74) / x));
     groups.forEach((g, i) => g.scale.setScalar(fits[i])); S.uFit.value = fits[0];
     gl.setPixelRatio(ratio); gl.setSize(w, h, false);
     const r = Math.min(720, Math.round(h * ratio * mirror)); water.getRenderTarget().setSize(Math.round(r * Math.min(2, w / h)), r); wake();
@@ -236,9 +236,9 @@ async function build() {
     // monuments rise from the water as you approach
     groups.forEach((g, n) => { if (!n || n >= LAST) return; const r = ss(n - .62, n - .06, k), out = k < n + .75; g.visible = r > 0 && out; g.position.y = (r - 1) * 11.5 * fits[n]; });
     f1.m.material.uniforms.uFade.value = 1 - ss(1.38, 1.52, k); f1.m.visible = k < 1.53; glow.material.uniforms.uFade.value = .5 * (1 - ss(1.2, 1.45, k));
-    windows[0].material.uniforms.uFade.value = 1 - ss(2.38, 2.52, k); windows[0].visible = k < 2.53;
-    phones[0].position.y = 4.55 - ss(3.22, 3.46, k) * 9.5;
-    glass[0].material.uniforms.uFade.value = 1 - ss(4.38, 4.52, k); glass[0].visible = k < 4.53; for (const o of glows) o.material.uniforms.uFade.value = .55 * (1 - ss(4.2, 4.45, k));
+    windows[0].material.uniforms.uFade.value = 1 - ss(3.38, 3.52, k); windows[0].visible = k < 3.53;
+    phones[0].position.y = 4.55 - ss(4.22, 4.46, k) * 9.5;
+    glass[0].material.uniforms.uFade.value = 1 - ss(2.38, 2.52, k); glass[0].visible = k < 2.53; for (const o of glows) o.material.uniforms.uFade.value = .55 * (1 - ss(2.2, 2.45, k));
     S.uK.value = k;
   }
 
