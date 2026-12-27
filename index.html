@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Youssef Medhat, websites you can step into</title>
-<meta name="description" content="Interactive 3D websites and app prototypes, in Arabic and English.">
+<meta name="description" content="Interactive 3D websites, AI systems and apps, in Arabic and English.">
 <meta name="theme-color" content="#0b3f5e">
 <meta property="og:title" content="Websites you can step into">
-<meta property="og:description" content="Interactive 3D websites and app prototypes, in Arabic and English.">
+<meta property="og:description" content="Interactive 3D websites, AI systems and apps, in Arabic and English.">
 <meta property="og:image" content="https://youssefmedhat4.github.io/portfolio/media/share.jpg">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%230b3f5e' d='M0 0h32v32H0z'/><path fill='%23ffb27a' d='M8 28V14a8 8 0 0 1 16 0v14z'/></svg>">
 <link rel="preload" href="fonts/alexandria-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -33,6 +33,8 @@ a,button{font:inherit;color:inherit}
 .skip{position:fixed;z-index:5;top:-5rem;inset-inline-start:1rem;background:var(--paper);color:var(--ink);padding:.75rem 1rem}.skip:focus{top:1rem}
 header{position:fixed;z-index:3;inset:0 0 auto;padding:clamp(1rem,2.4vw,2rem) var(--pad);display:flex;align-items:center;justify-content:space-between;pointer-events:none}
 header>*{pointer-events:auto}
+/* words scroll under the bar here, so it needs a ground of its own */
+header::before{content:"";position:absolute;z-index:-1;inset:0;background:#050d24;opacity:0;transition:opacity .25s}header.solid::before{opacity:1}
 .name,#lang{background:none;border:0;cursor:pointer;font-weight:500;min-height:2.75rem;padding:0}
 #lang{border:1.5px solid currentColor;border-radius:9rem;padding:0 1.25rem;transition:background-color .25s,color .25s}
 nav{position:fixed;z-index:3;inset-inline-end:var(--pad);top:50%;transform:translateY(-50%);display:grid;justify-items:end}
@@ -44,6 +46,7 @@ nav button[aria-current]::after{transform:scale(1.9);opacity:1}
 nav button:is(:hover,:focus-visible) span{opacity:1;transform:none}
 main{position:relative}
 section{height:200vh;height:200svh;position:relative}
+.flat #more{margin-top:0;background:#050d24}
 section:last-child{height:100vh;height:100svh}
 .panel{position:sticky;top:0;height:100vh;height:100svh;padding:6rem var(--pad) clamp(1.75rem,4vw,3.5rem);display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:1.1rem;will-change:transform,opacity;pointer-events:none;text-shadow:0 0 1.6rem rgb(0 20 40/.35)}
 .panel:not(.off) :is(a,button){pointer-events:auto}
@@ -59,6 +62,33 @@ section{--shade:6 38 60}#leadx{--shade:0 22 18}#nara{--shade:62 10 26}#luma{--sh
 .row{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:.5rem}
 .btn{display:inline-flex;align-items:center;min-height:3.25rem;padding:.4rem 1.6rem;border-radius:9rem;border:0;background:var(--paper);color:var(--ink);font-weight:500;text-decoration:none;text-shadow:none;cursor:pointer;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
 .btn:active{transform:scale(.97)}
+/* the rest of the work: an ordinary page that slides over the night water */
+#more{position:relative;margin-top:55vh;padding:min(22vh,12rem) var(--pad) 20rem;padding-inline-end:calc(var(--pad) + 3rem);background:linear-gradient(transparent,#050d24 16rem,#050d24 calc(100% - 18rem),transparent);display:grid;gap:clamp(4rem,9vw,8rem)}
+#more .lead{display:grid;gap:1.25rem;font-size:1.15rem}
+#more h2{font-size:clamp(2.6rem,6.3vw,5.6rem)}
+#more h3{font-size:clamp(1.6rem,2.5vw,2.25rem);font-weight:400;letter-spacing:-.03em;line-height:1.15}
+[lang=ar] #more h3:not([lang]){letter-spacing:0;line-height:1.4}
+#more article div:not(.row){display:grid;gap:1rem;justify-items:start}
+#more article img{display:block;width:100%;height:auto;border-radius:.75rem}
+#more :is(.meta,li>span[lang]){color:#b4c3dc}
+.wide{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:clamp(1.75rem,4vw,4.5rem);align-items:center}
+.flip{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}.flip>div{order:-1}
+.pair{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(1.75rem,4vw,4.5rem);align-items:start}
+.pair article{display:grid;gap:1rem;justify-items:start}.pair img{margin-bottom:.5rem}
+.ask{background:var(--paper);color:var(--ink);border-radius:.75rem;padding:clamp(1.5rem,3.4vw,3.25rem)}
+.ask p{font-size:clamp(1.25rem,2vw,1.75rem);line-height:1.35;font-weight:500;max-width:22ch}
+.ask ul{list-style:none;padding:0;margin:clamp(1.5rem,3vw,2.75rem) 0;display:grid;gap:1.1rem}
+.ask li{display:grid;grid-template-columns:8.5rem 1fr 4.5rem;gap:1rem;align-items:center}
+.ask i{height:1.6rem;width:calc(var(--w)*100%);background:#1d6d8a;border-radius:0 .25rem .25rem 0}[dir=rtl] .ask i{border-radius:.25rem 0 0 .25rem}
+.ask li:first-child i{background:#e0713a}
+.ask b{font-weight:500;font-variant-numeric:tabular-nums;text-align:end}
+#more .ask figcaption{color:#4a5f70;font-size:.9375rem}
+.group{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.6fr);gap:1.5rem clamp(1.75rem,4vw,4.5rem)}
+.group+.group{margin-top:clamp(-4rem,-4vw,-1.5rem)}
+.group ul{list-style:none;padding:0}
+.group li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);gap:.4rem 2rem;padding:1.15rem 0;border-top:1px solid rgb(253 247 240/.16);align-items:baseline}
+.group :is(a,strong){font-weight:500;justify-self:start;unicode-bidi:isolate}.group a{text-underline-offset:.3em;text-decoration-thickness:1px;padding:.6rem 0;margin:-.6rem 0}
+.group li>span{font-size:.9375rem;justify-self:start}
 .shot{display:none}
 @media(hover:hover){#lang:hover{background:var(--paper);color:var(--ink)}.btn:hover{transform:translateY(-2px)}}
 @media(max-width:800px),(max-aspect-ratio:85/100){
@@ -66,6 +96,9 @@ section{--shade:6 38 60}#leadx{--shade:0 22 18}#nara{--shade:62 10 26}#luma{--sh
  .panel,.work .panel{justify-content:flex-end;max-width:none;padding-bottom:max(1.75rem,env(safe-area-inset-bottom))}
  .open{flex-direction:column;align-items:flex-start;gap:1.1rem}.open p{margin:0;font-size:1.0625rem}
  h2{font-size:clamp(2.8rem,13vw,4.5rem)}
+ #more{padding-inline-end:var(--pad)}#more h2{font-size:clamp(2.6rem,12vw,4rem)}
+ .wide,.pair,.group{grid-template-columns:minmax(0,1fr)}.flip>div{order:0}
+ .group li{grid-template-columns:minmax(0,1fr)}.ask li{grid-template-columns:1fr auto;gap:.35rem 1rem}.ask i{grid-row:2;grid-column:1/-1;height:1.1rem}
  .work .panel::before,[dir=rtl] .work .panel::before{width:100vw;background:linear-gradient(to top,rgb(var(--shade)/.88),rgb(var(--shade)/.7) 42%,transparent 56%)}
 }
 @media(max-height:560px){h1,h2{font-size:2.4rem}.panel{padding-top:4.5rem;gap:.6rem}}
@@ -90,7 +123,8 @@ section{--shade:6 38 60}#leadx{--shade:0 22 18}#nara{--shade:62 10 26}#luma{--sh
  <button type="button" data-go="2" data-stop><span>NARA</span></button>
  <button type="button" data-go="3" data-stop><span>Luma</span></button>
  <button type="button" data-go="4" data-stop><span>Mirrora</span></button>
- <button type="button" data-go="5" data-stop><span data-ar="تواصل">Contact</span></button>
+ <button type="button" data-go="5" data-stop><span data-ar="المزيد">More work</span></button>
+ <button type="button" data-go="6" data-stop><span data-ar="تواصل">Contact</span></button>
 </nav>
 <main>
  <section>
@@ -137,6 +171,79 @@ section{--shade:6 38 60}#leadx{--shade:0 22 18}#nara{--shade:62 10 26}#luma{--sh
    <img class="shot" src="media/mirrora.webp" width="1600" height="900" loading="lazy" alt="Mirrora concept home page with a glowing mirror between the words Reflect Your Style">
   </div>
  </section>
+ <div id="more">
+  <div class="lead">
+   <h2 data-ar="المزيد من أعمالي">More of my work</h2>
+   <p data-ar="أنظمة ذكاء اصطناعي وتطبيقات ويب وأجهزة، من تدريبي ودراستي ومشاريعي الشخصية.">AI systems, web apps and hardware, from my internship, my degree and my own time.</p>
+  </div>
+  <article class="wide">
+   <img src="media/driver.webp" width="1600" height="900" loading="lazy" alt="Three app screens with a cartoon car: take a break soon, eyes on the road, and a replay of a trip">
+   <div>
+    <h3 data-ar="مراقبة السائق">Driver monitoring</h3>
+    <p data-ar="كاميرا في السيارة تلاحظ استخدام الهاتف وإرهاق العين وتشتت الانتباه، ثم تنبّه السائق. بنيت نماذج التشتت ومحاكي القيادة، وأضفت إلى التطبيق.">A camera in the car notices phone use, tired eyes and wandering attention, then warns the driver. I built the distraction models and the driving simulator, and added to the app.</p>
+    <p data-ar="انخفضت الإنذارات الخاطئة للهاتف من 24.7 إلى 1.8 في الساعة، على فيديو لـ28 سائقًا.">False phone alarms fell from 24.7 to 1.8 an hour, on video of 28 drivers.</p>
+    <p class="meta" data-ar="PyTorch، YOLO، Raspberry Pi 5، React Native. مشروع تخرج لفريق من خمسة.">PyTorch, YOLO, Raspberry Pi 5, React Native. Graduation project, team of five.</p>
+    <div class="row"><a class="btn" href="https://github.com/ziadteama/RTDMS" data-ar="شاهد الكود">See the code</a></div>
+   </div>
+  </article>
+  <article class="wide flip">
+   <figure class="ask">
+    <p data-ar="كم بلغ إجمالي طلبات كل عميل؟">What did each customer order in total?</p>
+    <ul><li><span data-ar="النيل للتجارة">Nile Trading</span><i style="--w:1.000"></i><b>105,600</b></li><li><span data-ar="دلتا للأغذية">Delta Foods</span><i style="--w:0.506"></i><b>53,400</b></li><li><span data-ar="المعادي للتوريدات">Maadi Supplies</span><i style="--w:0.281"></i><b>29,650</b></li></ul>
+    <figcaption data-ar="المصدر: جدولا العملاء والطلبات. مثال ببيانات تجريبية.">Source: customers and orders tables. Example with sample data.</figcaption>
+   </figure>
+   <div>
+    <h3 lang="en" dir="ltr">Enterprise Data Agent</h3>
+    <p data-ar="اسأل قاعدة بيانات الشركة بكلمات عادية. تأتي الإجابة بجدول ورسم بياني ومصدر كل رقم، وتُحجب إذا لم يكن الرقم في النتائج.">Ask a company database a question in plain words. The answer comes with a table, a chart and the source of each number, and is blocked if a number is not in the results.</p>
+    <p class="meta" data-ar="Python، FastAPI، LangGraph، Gemini، Next.js. تدريب في خطيب وعلمي.">Python, FastAPI, LangGraph, Gemini, Next.js. Internship at Khatib &amp; Alami.</p>
+    <div class="row"><a class="btn" href="https://github.com/youssefmedhat4/enterprise-data-agent" data-ar="شاهد الكود">See the code</a></div>
+   </div>
+  </article>
+  <div class="pair">
+   <article>
+    <img src="media/bonk.webp" width="1440" height="900" loading="lazy" alt="BONK website with a round cartoon character in boxing gloves and a box to type a message">
+    <h3 lang="en" dir="ltr">BONK</h3>
+    <p data-ar="اكتب كلامًا يحض على الكراهية فيتلقى باو الضربة. ثلاثة نماذج لغوية تصنّف الرسائل، وتوضح الكلمات التي حسمت القرار.">Type something hateful and Bao takes the hit. Three language models sort messages into hate, offensive or neither, and show which words decided it.</p>
+    <p class="meta" data-ar="RoBERTa، PyTorch، React Three Fiber. مشروع دراسي لفريق من ثلاثة. الكود خاص.">RoBERTa, PyTorch, React Three Fiber. Course project, team of three. The code is private.</p>
+   </article>
+   <article>
+    <img src="media/velorent.webp" width="1260" height="788" loading="lazy" alt="VeloRent page with car photos, prices and filters">
+    <h3 lang="en" dir="ltr">VeloRent</h3>
+    <p data-ar="موقع لتأجير السيارات مع لوحة تحكم. حسّنت الحجز، وأضفت الرسائل وتصميم الهاتف، وأصلحت رفع الملفات.">A car rental site with an admin dashboard. I improved booking, added emails and phone layouts, and fixed uploads.</p>
+    <p class="meta" data-ar="Next.js، PostgreSQL. لفريق من ثلاثة.">Next.js, PostgreSQL. Built by a team of three.</p>
+    <div class="row"><a class="btn" href="https://velorent-2.vercel.app/" data-ar="افتح الموقع">Open the site</a></div>
+   </article>
+  </div>
+  <div class="group">
+   <h3 data-ar="الذكاء الاصطناعي والبيانات">AI and data</h3>
+   <ul>
+    <li><a href="https://github.com/youssefmedhat4/company-data-agent" lang="en" dir="ltr">Company Data Agent</a><p data-ar="يجيب عن أسئلة قاعدة البيانات بالعربية أو الإنجليزية، بنموذج يعمل على جهازك.">Answers database questions in Arabic or English, with a model that runs on your own computer.</p><span lang="en" dir="ltr">Python, Ollama, MCP</span></li>
+    <li><a href="https://github.com/youssefmedhat4/noisy-digit-cnn-gui" lang="en" dir="ltr">Digit Recognition</a><p data-ar="يقرأ الأرقام المكتوبة باليد من صور مشوشة وغير واضحة.">Reads handwritten digits from noisy, blurry pictures.</p><span lang="en" dir="ltr">PyTorch, Streamlit</span></li>
+    <li><strong lang="en" dir="ltr">Breast Cancer Classifier</strong><p data-ar="ارتفع متوسط الدقة من 96.3% إلى 99.1% على 569 عينة. دراسة، وليس أداة طبية.">Mean test accuracy rose from 96.3% to 99.1% on 569 samples. A study, not a medical tool.</p><span lang="en" dir="ltr">PyTorch</span></li>
+    <li><strong lang="en" dir="ltr">Airbnb Listings Analysis</strong><p data-ar="ينظّف بيانات الإعلانات ثم يعرض الأسعار والتقييمات على خريطة.">Cleans listing data, then maps prices and reviews.</p><span lang="en" dir="ltr">Pandas, Seaborn, Folium</span></li>
+   </ul>
+  </div>
+  <div class="group">
+   <h3 data-ar="الويب والتطبيقات">Web and apps</h3>
+   <ul>
+    <li><a href="https://github.com/youssefmedhat4/secure-share" lang="en" dir="ltr">SecureShare</a><p data-ar="تُشفَّر الملفات داخل المتصفح، فلا يرى الخادم محتواها أبدًا.">Files are encrypted in the browser, so the server never sees what is inside.</p><span lang="en" dir="ltr">Next.js, Prisma, Web Crypto</span></li>
+    <li><a href="https://github.com/ziadteama/Smart-Lock-Server" lang="en" dir="ltr">Smart Lock</a><p data-ar="طلبات فتح الباب وسجل الدخول والتحقق من الوجه عبر الهاتف. مشروع جماعي.">Unlock requests, entry logs and face checks from a phone. Team project.</p><span lang="en" dir="ltr">React Native, Node.js, MQTT</span></li>
+    <li><a href="https://github.com/ziadteama/P2P-FIle-Sharing-" lang="en" dir="ltr">P2P File Sharing</a><p data-ar="يرسل الملفات الكبيرة مباشرة من متصفح إلى آخر. مشروع جماعي.">Sends large files straight from one browser to another. Team project.</p><span lang="en" dir="ltr">React, WebRTC, Socket.IO</span></li>
+    <li><a href="https://github.com/ziadteama/University-Managemnt-System" lang="en" dir="ltr">Course Registration</a><p data-ar="أدوار المستخدمين وإدارة المقررات لجامعة. مشروع جماعي.">User roles and course management for a university. Team project.</p><span lang="en" dir="ltr">Java, PostgreSQL</span></li>
+    <li><strong lang="en" dir="ltr">Desktop and console apps</strong><p data-ar="فواتير سوبر ماركت وإدارة بنك ولعبة سايمون.">Supermarket billing, bank management and a Simon game.</p><span lang="en" dir="ltr">C#, C++, JavaScript</span></li>
+   </ul>
+  </div>
+  <div class="group">
+   <h3 data-ar="الأجهزة">Hardware</h3>
+   <ul>
+    <li><strong lang="en" dir="ltr">AGV Audio Monitoring</strong><p data-ar="يبث الصوت مباشرة من مركبة موجهة إلى حاسوب.">Streams live sound from a guided vehicle to a computer.</p><span lang="en" dir="ltr">Tiva C, Ethernet, UDP</span></li>
+    <li><strong lang="en" dir="ltr">ParkSense</strong><p data-ar="سيارة صغيرة تجد مكانًا وتركن نفسها.">A small car that finds a space and parks itself.</p><span lang="en" dir="ltr">ESP32, ultrasonic sensors</span></li>
+    <li><strong lang="en" dir="ltr">Smart Bluetooth Car</strong><p data-ar="تُقاد من الهاتف، وتتوقف أمام العوائق، وتكتشف الميل.">Drives from a phone, stops at obstacles and notices when it tilts.</p><span lang="en" dir="ltr">ESP32, HC-05, MPU-6050</span></li>
+    <li><strong lang="en" dir="ltr">Access and logic circuits</strong><p data-ar="تحكم في الدخول ببصمة الإصبع، وآلة حاسبة من البوابات المنطقية.">Fingerprint entry control, and a calculator made from logic gates.</p><span lang="en" dir="ltr">Arduino, Proteus</span></li>
+   </ul>
+  </div>
+  <div class="row"><a class="btn" href="https://github.com/youssefmedhat4" data-ar="كل الكود على GitHub">All my code on GitHub</a></div>
+ </div>
  <section id="contact">
   <div class="panel open">
    <h2 data-ar="لنبنِ مشروعك">Let's build yours</h2>

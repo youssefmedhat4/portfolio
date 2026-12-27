@@ -9,6 +9,8 @@ const ss = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * 
 const lerp = (a, b, t) => a + (b - a) * t;
 const root = document.documentElement, reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const sections = $$('main > section'), panels = sections.map(s => $('.panel', s)), stops = $$('[data-stop]');
+// The flight ends at the last section. The page of further work scrolls over that scene, in between.
+const bar = $('header'), more = $('#more'), spots = [...sections.slice(0, -1), more, sections.at(-1)];
 
 /* ---------- language ---------- */
 const title = { en: document.title, ar: 'يوسف مدحت، مواقع يمكنك الدخول إليها' };
@@ -28,7 +30,7 @@ toggle.onclick = () => { setLang(!arabic); history.replaceState(null, '', arabic
 
 /* ---------- scroll ---------- */
 const lenis = reduced ? null : new Lenis({ lerp: .15 });
-const go = i => { const y = sections[i].offsetTop; lenis ? lenis.scrollTo(y, { duration: 1.8, easing: t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2 }) : scrollTo(0, y); };
+const go = i => { const y = spots[i].offsetTop; lenis ? lenis.scrollTo(y, { duration: 1.8, easing: t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2 }) : scrollTo(0, y); };
 $$('[data-go]').forEach(b => b.onclick = () => go(+b.dataset.go));
 const place = () => clamp(scrollY / sections[0].offsetHeight, 0, sections.length - 1);
 
@@ -243,10 +245,10 @@ async function build() {
   /* text follows the same clock */
   function text(k) {
     panels.forEach((p, i) => { const d = k - i, o = d < 0 ? ss(-.16, -.02, d) : i === LAST ? 1 : 1 - ss(.1, .28, d); p.style.opacity = o; p.style.transform = `translate3d(0,${d < 0 ? (1 - o) * 40 : -(1 - o) * 40}px,0)`; p.classList.toggle('off', o < .5); });
-    const n = Math.round(k); if (n !== shown) { shown = n; stops.forEach((s, i) => i === n ? s.setAttribute('aria-current', 'true') : s.removeAttribute('aria-current')); }
+    const n = Math.round(k) + (scrollY > sections[LAST].offsetTop - innerHeight / 2 ? 1 : 0); if (n !== shown) { shown = n; stops.forEach((s, i) => i === n ? s.setAttribute('aria-current', 'true') : s.removeAttribute('aria-current')); }
   }
   // Faded links stay in the tab order, so travel to a section when focus lands in it.
-  sections.forEach((s, i) => s.addEventListener('focusin', () => { if (Math.abs(place() - i) > .3) go(i); }));
+  sections.forEach((s, i) => s.addEventListener('focusin', () => { if (Math.abs(scrollY - s.offsetTop) > s.offsetHeight * .3) go(spots.indexOf(s)); }));
 
   size();
   // Compile every monument now, so the first flight does not stall.
@@ -257,6 +259,7 @@ async function build() {
     if (document.hidden || document.visibilityState === 'hidden') { last = now; return; }
     const raw = now - last, dt = Math.min(.05, raw / 1000); last = now;
     k = place(); text(k);
+    const m = more.getBoundingClientRect(); bar.classList.toggle('solid', m.top < -180 && m.bottom > 330); if (m.top < -270 && m.bottom > h + 330) { seen = 0; return; } // fully covered: nothing to draw
     if (reduced) { // no flight: cut to the nearest stop, and draw only when something changed
       const n = Math.round(k); if (n === still && !dirty) return;
       const first = still < 0; still = n; dirty = false; turn = S.uTurn.value = arabic ? 1 : 0; side = arabic ? -1 : 1;
